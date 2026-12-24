@@ -26,10 +26,12 @@ jobs:
           std = {"argparse", "json", "os", "re", "sys", "__future__",
                  "random", "hashlib", "time", "unittest"}
           bad = []
-          for root in ("kernel", "tools", "tests"):
-              local = {p.stem for p in pathlib.Path(root).glob("*.py")}
-              allow = std | local
-              for f in pathlib.Path(root).glob("*.py"):
+          roots = [pathlib.Path(r) for r in ("kernel", "tools", "tests")]
+          # 跨目录导入（tests -> kernel）同属本仓代码：豁免集必须全局计算
+          local = {p.stem for r in roots for p in r.glob("*.py")}
+          allow = std | local
+          for root in roots:
+              for f in root.glob("*.py"):
                   mods = set()
                   tree = ast.parse(f.read_text(encoding="utf-8"))
                   for n in ast.walk(tree):
