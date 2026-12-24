@@ -24,7 +24,8 @@ jobs:
           python3 - <<'PY'
           import ast, sys, pathlib
           std = {"argparse", "json", "os", "re", "sys", "__future__",
-                 "random", "hashlib", "time", "unittest"}
+                 "random", "hashlib", "time", "unittest",
+                 "struct", "shutil", "subprocess", "pathlib"}
           bad = []
           roots = [pathlib.Path(r) for r in ("kernel", "tools", "tests")]
           # 跨目录导入（tests -> kernel）同属本仓代码：豁免集必须全局计算
@@ -48,7 +49,7 @@ jobs:
           PY
 
       - name: JSON schema 可解析
-        run: python3 -c "import json,glob;[json.load(open(f,encoding='utf-8')) for f in glob.glob('schemas/*.json')+['conformance/vectors.json']];print('JSON OK')"
+        run: python3 -c "import json,glob;[json.load(open(f,encoding='utf-8')) for f in glob.glob('schemas/*.json')+glob.glob('conformance/*.json')+glob.glob('receipts/*.json')];print('JSON OK')"
 
       - name: 黄金向量（含必须被拦住的越界注入）
         run: python3 tools/vehicle_check.py selftest
@@ -56,6 +57,9 @@ jobs:
       # CI 同款命令（run#8/run#10 教训：不许 pytest，discover 起点必须能找到测试）
       - name: 内核与仲裁测试（确定性/延迟/三底盘场景/仲裁四拒/内核三拒）
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Lean 回执校验（完整性/禁词/编译事实/阴性对照）
+        run: python3 tools/verify_lean.py
 
       - name: 演示冒烟
         run: python3 demo_fastslow.py
