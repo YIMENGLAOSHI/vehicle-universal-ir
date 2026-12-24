@@ -25,7 +25,7 @@ jobs:
           import ast, sys, pathlib
           std = {"argparse", "json", "os", "re", "sys", "__future__",
                  "random", "hashlib", "time", "unittest",
-                 "struct", "shutil", "subprocess", "pathlib"}
+                 "struct", "shutil", "subprocess", "pathlib", "copy"}
           bad = []
           roots = [pathlib.Path(r) for r in ("kernel", "tools", "tests")]
           # 跨目录导入（tests -> kernel）同属本仓代码：豁免集必须全局计算
