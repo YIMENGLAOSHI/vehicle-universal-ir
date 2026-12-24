@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""arbiter.py — 唯一控制出口（技术方案 §6.1 的软件化镜像）。
+
+职责：
+  1. 白名单：payload 字段必须在 profile.actuators.fields 内（不认识的一律拒）；
+  2. 包络：数值必须在 envelope {min,max} 内；
+  3. 车道纪律（SLOW1）：slow_advice 指令不得携带任何执行字段——
+     LLM/大模型的一切输出只能是「受限建议」，永远不直接驱动执行器；
+  4. 出处纪律（ARB1）：fast_override 必须引用一条 deterministic_kernel 裁决；
+  5. 升级转换：severity=collision_imminent 且底盘具备规避能力（envelope 含
+     steer_deg 或 climb_rate_mps）时，允许把 stop 升级为 evade——但这是
+     **仲裁器的显式策略**，不是内核的猜测。
+
+诚实边界：本模块是软件层纪律镜像；真正的车规仲裁（ASIL-D MCU、心跳、防误切）
+属于技术方案 §3.3 的硬件域，本仓不假装具备。
+"""
+from __future__ import annotations
+
+
+class ArbiterError(Exception):
+    """指令越权/越界/出处不明，拒绝下发。"""
+
+
+def build_command(verdict, profile, lane="fast_override",
+                  advisory_text=None, evade=False):
+    """verdict(+profile) -> ActuationCommand。执行字段由输出适配器按底盘填。"""
+    chassis = verdict["chassis_type"]
+    fields = set(profile["actuators"]["fields"])
+
+    action = verdict["required_action_class"]
+    if action == "stop" and evade and verdict["severity"] == "collision_imminent":
+        action = "evade"                       # 仲裁器显式升级，非内核猜测
+
+    # 慢车道：只出建议文本，永不携带执行字段（SLOW1 的构造侧保证）
+    if lane == "slow_advice":
+        cmd = {
+            "command_id": "urn:vehicle-ir:cmd:" + verdict["verdict_id"].split(":")[-1],
+            "verdict_ref": verdict["verdict_id"],
+            "chassis_type": chassis,
+            "lane": lane,
+            "payload": {},
+            "advisory_text": advisory_text or "前方状况注意，建议减速保持距离",
+        }
+        return cmd
+
+    payload = {}
+    if chassis == "ground_wheel":
+        env = profile["actuators"].get("envelope", {})
+        brake_max = env.get("brake_pct", {}).get("max", 100)
+        if action in ("decel",):
+            payload["brake_pct"] = round(0.4 * brake_max, 1)
+        elif action in ("brake_max", "stop"):
+            payload["brake_pct"] = brake_max
+        elif action == "evade":
+            steer_env = env.get("steer_deg", {})
+            payload["brake_pct"] = round(0.6 * brake_max, 1)
+            payload["steer_deg"] = steer_env.get("max", 0) * (1 if evade else 0)
+        # maintain -> 空 payload（保持即无新指令）
+    elif chassis == "rotorcraft":
+        env = profile["actuators"].get("envelope", {})
+        if action in ("decel", "brake_max", "stop"):
+            payload["pitch_deg"] = env.get("pitch_deg", {}).get("min", -10)
+            if action in ("brake_max", "stop"):
+                payload["climb_rate_mps"] = env.get("climb_rate_mps", {}).get("max", 2.0)
+        elif action == "evade":
+            payload["pitch_deg"] = env.get("pitch_deg", {}).get("min", -10)
+            payload["climb_rate_mps"] = env.get("climb_rate_mps", {}).get("max", 2.0)
+
+    allowed = {"command_id", "verdict_ref", "chassis_type", "lane", "payload",
+               "advisory_text"}
+    cmd = {
+        "command_id": "urn:vehicle-ir:cmd:" + verdict["verdict_id"].split(":")[-1],
+        "verdict_ref": verdict["verdict_id"],
+        "chassis_type": chassis,
+        "lane": lane,
+        "payload": payload,
+    }
+    if advisory_text is not None:
+        cmd["advisory_text"] = advisory_text
+    for k in cmd:
+        if k not in allowed:
+            raise ArbiterError("字段越权: %s" % k)
+    return cmd
+
+
+def check_command(cmd, profile, verdicts_by_id):
+    """仲裁：四条纪律全部通过才放行。返回 (ok, 原因列表)。"""
+    reasons = []
+    chassis = cmd["chassis_type"]
+    fields = set(profile["actuators"]["fields"])
+    envelope = profile["actuators"].get("envelope", {})
+
+    # SLOW1 车道纪律
+    if cmd["lane"] == "slow_advice":
+        if cmd.get("payload"):
+            reasons.append("SLOW1 slow_advice 携带执行字段 %s——建议永远不进控制链"
+                           % sorted(cmd["payload"]))
+        if not cmd.get("advisory_text"):
+            reasons.append("SLOW1 slow_advice 缺模板化建议文本")
+        return (not reasons), reasons
+
+    # ARB1 出处纪律
+    v = verdicts_by_id.get(cmd["verdict_ref"])
+    if v is None:
+        reasons.append("ARB1 fast_override 引用的裁决不存在或不可追溯")
+    else:
+        if v.get("computed_by") != "deterministic_kernel" or not v.get("no_llm"):
+            reasons.append("ARB1 fast_override 出处不是确定性内核")
+
+    # 白名单 + 包络
+    for k, val in (cmd.get("payload") or {}).items():
+        if k not in fields:
+            reasons.append("ARB2 字段 %s 不在该底盘白名单内" % k)
+            continue
+        e = envelope.get(k)
+        if isinstance(e, dict) and "min" in e and "max" in e:
+            if not (e["min"] <= val <= e["max"]):
+                reasons.append("ENV1 %s=%s 超出包络 [%s, %s]"
+                               % (k, val, e["min"], e["max"]))
+
+    # 底盘一致
+    if v is not None and v.get("chassis_type") != chassis:
+        reasons.append("K1 裁决底盘(%s)与指令底盘(%s)不一致"
+                       % (v.get("chassis_type"), chassis))
+    return (not reasons), reasons

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vehicle-ir:command.v0.1.schema.json",
+  "title": "ActuationCommand v0.1 — 执行指令（唯一经仲裁出口；输出层按底盘分适配器）",
+  "type": "object",
+  "required": ["command_id", "verdict_ref", "chassis_type", "lane", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "command_id": {"type": "string", "minLength": 3},
+    "verdict_ref": {"type": "string", "minLength": 3},
+    "chassis_type": {"enum": ["ground_wheel", "rotorcraft", "fixed_wing", "marine", "legged"]},
+    "lane": {
+      "enum": ["fast_override", "slow_advice"],
+      "description": "fast_override = 快车道（紧急，来自确定性内核，禁止延迟）；slow_advice = 慢车道（LLM 建议，可延迟，禁止含执行字段）。"
+    },
+    "payload": {
+      "type": "object",
+      "description": "执行字段集合；字段名必须在 profile.actuators.fields 白名单内，数值必须在 envelope 内。slow_advice 的 payload 必须为空对象。"
+    },
+    "advisory_text": {
+      "type": "string",
+      "description": "仅 slow_advice 允许：模板化建议短句（技术方案 §4.5），禁止自由生成进入控制链。"
+    }
+  }
+}

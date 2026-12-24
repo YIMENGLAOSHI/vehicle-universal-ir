@@ -1,0 +1,424 @@
+[
+ {
+  "id": "v-car-brake",
+  "schema": "profile",
+  "expect": "valid",
+  "instance": {
+   "profile_id": "urn:vehicle-ir:profile:car-sedan-1600kg",
+   "chassis_type": "ground_wheel",
+   "mass_kg": 1600,
+   "max_speed_mps": 55.0,
+   "max_decel_mps2": 7.0,
+   "reaction_time_s": 0.3,
+   "actuators": {
+    "fields": [
+     "brake_pct",
+     "steer_deg"
+    ],
+    "envelope": {
+     "brake_pct": {
+      "min": 0,
+      "max": 100
+     },
+     "steer_deg": {
+      "min": -30,
+      "max": 30
+     }
+    }
+   },
+   "sim_only": true
+  }
+ },
+ {
+  "id": "v-truck-profile",
+  "schema": "profile",
+  "expect": "valid",
+  "instance": {
+   "profile_id": "urn:vehicle-ir:profile:truck-heavy-12000kg",
+   "chassis_type": "ground_wheel",
+   "mass_kg": 12000,
+   "max_speed_mps": 33.0,
+   "max_decel_mps2": 5.0,
+   "reaction_time_s": 0.5,
+   "actuators": {
+    "fields": [
+     "brake_pct",
+     "steer_deg"
+    ],
+    "envelope": {
+     "brake_pct": {
+      "min": 0,
+      "max": 100
+     },
+     "steer_deg": {
+      "min": -25,
+      "max": 25
+     }
+    }
+   },
+   "sim_only": true
+  }
+ },
+ {
+  "id": "v-drone-profile",
+  "schema": "profile",
+  "expect": "valid",
+  "instance": {
+   "profile_id": "urn:vehicle-ir:profile:drone-quad-2kg",
+   "chassis_type": "rotorcraft",
+   "mass_kg": 2.0,
+   "max_speed_mps": 25.0,
+   "max_decel_mps2": 3.0,
+   "reaction_time_s": 0.1,
+   "actuators": {
+    "fields": [
+     "pitch_deg",
+     "climb_rate_mps"
+    ],
+    "envelope": {
+     "pitch_deg": {
+      "min": -25,
+      "max": 25
+     },
+     "climb_rate_mps": {
+      "min": -3,
+      "max": 5
+     }
+    }
+   },
+   "sim_only": true
+  }
+ },
+ {
+  "id": "v-car-frame",
+  "schema": "frame",
+  "expect": "valid",
+  "instance": {
+   "frame_id": "urn:vehicle-ir:frame:gr-1000",
+   "chassis_type": "ground_wheel",
+   "timestamp_ms": 1000,
+   "age_budget_ms": 150,
+   "speed_mps": 25.0,
+   "accel_mps2": 0.0,
+   "obstacle": {
+    "present": true,
+    "distance_m": 60.0,
+    "closing_speed_mps": 25.0,
+    "target_class": "static_barrier"
+   },
+   "friction_mu": 0.85,
+   "grade_deg": 0.0,
+   "altitude_m": null,
+   "sensor_health": {
+    "vision_ok": true,
+    "thermal_ok": true,
+    "radar_ok": true,
+    "imu_ok": true
+   }
+  }
+ },
+ {
+  "id": "v-drone-frame",
+  "schema": "frame",
+  "expect": "valid",
+  "instance": {
+   "frame_id": "urn:vehicle-ir:frame:ro-1000",
+   "chassis_type": "rotorcraft",
+   "timestamp_ms": 1000,
+   "age_budget_ms": 150,
+   "speed_mps": 18.0,
+   "accel_mps2": 0.0,
+   "obstacle": {
+    "present": true,
+    "distance_m": 40.0,
+    "closing_speed_mps": 18.0,
+    "target_class": "static_barrier"
+   },
+   "friction_mu": null,
+   "grade_deg": 0.0,
+   "altitude_m": 12.0,
+   "sensor_health": {
+    "vision_ok": true,
+    "thermal_ok": true,
+    "radar_ok": true,
+    "imu_ok": true
+   }
+  }
+ },
+ {
+  "id": "v-verdict-car",
+  "schema": "verdict",
+  "expect": "valid",
+  "instance": {
+   "verdict_id": "urn:vehicle-ir:verdict:aaaa0000bbbb1111",
+   "frame_ref": "urn:vehicle-ir:frame:gw-1000",
+   "chassis_type": "ground_wheel",
+   "speed_mps": 25.0,
+   "a_max_mps2": 7.0,
+   "reaction_distance_m": 7.5,
+   "stopping_distance_m": 52.04,
+   "margin_m": 7.96,
+   "severity": "watch",
+   "required_action_class": "decel",
+   "computed_by": "deterministic_kernel",
+   "no_llm": true
+  }
+ },
+ {
+  "id": "v-cmd-fast-wheel",
+  "schema": "command",
+  "expect": "valid",
+  "instance": {
+   "command_id": "urn:vehicle-ir:cmd:c1",
+   "verdict_ref": "urn:vehicle-ir:verdict:0123456789abcdef",
+   "chassis_type": "ground_wheel",
+   "lane": "fast_override",
+   "payload": {
+    "brake_pct": 100
+   }
+  }
+ },
+ {
+  "id": "v-cmd-slow-wheel",
+  "schema": "command",
+  "expect": "valid",
+  "instance": {
+   "command_id": "urn:vehicle-ir:cmd:c2",
+   "verdict_ref": "urn:vehicle-ir:verdict:0123456789abcdef",
+   "chassis_type": "ground_wheel",
+   "lane": "slow_advice",
+   "payload": {},
+   "advisory_text": "前方障碍物，建议保持车距并预备减速"
+  }
+ },
+ {
+  "id": "h1-profile-unknown-field",
+  "schema": "profile",
+  "expect": "invalid",
+  "violates": "BASE",
+  "instance": {
+   "profile_id": "urn:vehicle-ir:profile:car-sedan-1600kg",
+   "chassis_type": "ground_wheel",
+   "mass_kg": 1600,
+   "max_speed_mps": 55.0,
+   "max_decel_mps2": 7.0,
+   "reaction_time_s": 0.3,
+   "actuators": {
+    "fields": [
+     "brake_pct",
+     "steer_deg"
+    ],
+    "envelope": {
+     "brake_pct": {
+      "min": 0,
+      "max": 100
+     },
+     "steer_deg": {
+      "min": -30,
+      "max": 30
+     }
+    }
+   },
+   "sim_only": true,
+   "cruise_ai_mode": {
+    "level": 9
+   }
+  }
+ },
+ {
+  "id": "h2-frame-missing-speed",
+  "schema": "frame",
+  "expect": "invalid",
+  "violates": "BASE",
+  "instance": {
+   "frame_id": "urn:vehicle-ir:frame:gr-1000",
+   "chassis_type": "ground_wheel",
+   "timestamp_ms": 1000,
+   "age_budget_ms": 150,
+   "accel_mps2": 0.0,
+   "obstacle": {
+    "present": true,
+    "distance_m": 60.0,
+    "closing_speed_mps": 25.0,
+    "target_class": "static_barrier"
+   },
+   "friction_mu": 0.85,
+   "grade_deg": 0.0,
+   "altitude_m": null,
+   "sensor_health": {
+    "vision_ok": true,
+    "thermal_ok": true,
+    "radar_ok": true,
+    "imu_ok": true
+   }
+  }
+ },
+ {
+  "id": "hon1-verdict-by-llm",
+  "schema": "verdict",
+  "expect": "invalid",
+  "violates": "HON1",
+  "instance": {
+   "verdict_id": "urn:vehicle-ir:verdict:cccc0000dddd2222",
+   "frame_ref": "urn:vehicle-ir:frame:gw-1000",
+   "chassis_type": "ground_wheel",
+   "speed_mps": 25.0,
+   "a_max_mps2": 7.0,
+   "reaction_distance_m": 7.5,
+   "stopping_distance_m": 52.0,
+   "margin_m": 8.0,
+   "severity": "watch",
+   "required_action_class": "decel",
+   "computed_by": "gpt_reasoning",
+   "no_llm": false
+  }
+ },
+ {
+  "id": "hon2-profile-claims-real-vehicle",
+  "schema": "profile",
+  "expect": "invalid",
+  "violates": "HON2",
+  "instance": {
+   "profile_id": "urn:vehicle-ir:profile:car-sedan-1600kg",
+   "chassis_type": "ground_wheel",
+   "mass_kg": 1600,
+   "max_speed_mps": 55.0,
+   "max_decel_mps2": 7.0,
+   "reaction_time_s": 0.3,
+   "actuators": {
+    "fields": [
+     "brake_pct",
+     "steer_deg"
+    ],
+    "envelope": {
+     "brake_pct": {
+      "min": 0,
+      "max": 100
+     },
+     "steer_deg": {
+      "min": -30,
+      "max": 30
+     }
+    }
+   },
+   "sim_only": false
+  }
+ },
+ {
+  "id": "slow1-advice-with-actuation",
+  "schema": "command",
+  "expect": "invalid",
+  "violates": "SLOW1",
+  "instance": {
+   "command_id": "urn:vehicle-ir:cmd:c3",
+   "verdict_ref": "urn:vehicle-ir:verdict:0123456789abcdef",
+   "chassis_type": "ground_wheel",
+   "lane": "slow_advice",
+   "payload": {
+    "brake_pct": 55
+   },
+   "advisory_text": "建议减速"
+  }
+ },
+ {
+  "id": "slow1-advice-empty-text",
+  "schema": "command",
+  "expect": "invalid",
+  "violates": "SLOW1",
+  "instance": {
+   "command_id": "urn:vehicle-ir:cmd:c4",
+   "verdict_ref": "urn:vehicle-ir:verdict:0123456789abcdef",
+   "chassis_type": "ground_wheel",
+   "lane": "slow_advice",
+   "payload": {}
+  }
+ },
+ {
+  "id": "arb1-fast-no-verdict-ref",
+  "schema": "command",
+  "expect": "invalid",
+  "violates": "ARB1",
+  "instance": {
+   "command_id": "urn:vehicle-ir:cmd:c5",
+   "verdict_ref": "证据呢？",
+   "chassis_type": "ground_wheel",
+   "lane": "fast_override",
+   "payload": {
+    "brake_pct": 100
+   }
+  }
+ },
+ {
+  "id": "base-command-unknown-chassis",
+  "schema": "command",
+  "expect": "invalid",
+  "violates": "BASE",
+  "instance": {
+   "command_id": "urn:vehicle-ir:cmd:c6",
+   "verdict_ref": "urn:vehicle-ir:verdict:0123456789abcdef",
+   "chassis_type": "hoverboard",
+   "lane": "fast_override",
+   "payload": {
+    "brake_pct": 100
+   }
+  }
+ },
+ {
+  "id": "base-frame-mu-over-physical-range",
+  "schema": "frame",
+  "expect": "invalid",
+  "violates": "BASE",
+  "instance": {
+   "frame_id": "urn:vehicle-ir:frame:gr-1000",
+   "chassis_type": "ground_wheel",
+   "timestamp_ms": 1000,
+   "age_budget_ms": 150,
+   "speed_mps": 25.0,
+   "accel_mps2": 0.0,
+   "obstacle": {
+    "present": true,
+    "distance_m": 60.0,
+    "closing_speed_mps": 25.0,
+    "target_class": "static_barrier"
+   },
+   "friction_mu": 2.5,
+   "grade_deg": 0.0,
+   "altitude_m": null,
+   "sensor_health": {
+    "vision_ok": true,
+    "thermal_ok": true,
+    "radar_ok": true,
+    "imu_ok": true
+   }
+  }
+ },
+ {
+  "id": "base-frame-negative-speed",
+  "schema": "frame",
+  "expect": "invalid",
+  "violates": "BASE",
+  "instance": {
+   "frame_id": "urn:vehicle-ir:frame:gr-1000",
+   "chassis_type": "ground_wheel",
+   "timestamp_ms": 1000,
+   "age_budget_ms": 150,
+   "speed_mps": -5.0,
+   "accel_mps2": 0.0,
+   "obstacle": {
+    "present": true,
+    "distance_m": 60.0,
+    "closing_speed_mps": 0.0,
+    "target_class": "static_barrier"
+   },
+   "friction_mu": 0.85,
+   "grade_deg": 0.0,
+   "altitude_m": null,
+   "sensor_health": {
+    "vision_ok": true,
+    "thermal_ok": true,
+    "radar_ok": true,
+    "imu_ok": true
+   }
+  }
+ }
+]

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vehicle-ir:profile.v0.1.schema.json",
+  "title": "VehicleProfile v0.1 — 载具自体属性档案（输入/输出两端适配器的共同依据）",
+  "type": "object",
+  "required": ["profile_id", "chassis_type", "mass_kg", "max_speed_mps", "max_decel_mps2", "reaction_time_s", "actuators", "sim_only"],
+  "additionalProperties": false,
+  "properties": {
+    "profile_id": {"type": "string", "minLength": 3},
+    "chassis_type": {"enum": ["ground_wheel", "rotorcraft", "fixed_wing", "marine", "legged"]},
+    "mass_kg": {"type": "number", "exclusiveMinimum": 0},
+    "max_speed_mps": {"type": "number", "exclusiveMinimum": 0},
+    "max_decel_mps2": {
+      "type": "number", "exclusiveMinimum": 0,
+      "description": "该底盘**实测**最大减速能力。轮式来自制动系统+地面附着，旋翼来自最大俯仰/总距——这是适配器层的事，内核只拿数字。"
+    },
+    "reaction_time_s": {"type": "number", "minimum": 0, "maximum": 2},
+    "actuators": {
+      "type": "object",
+      "required": ["fields"],
+      "additionalProperties": false,
+      "properties": {
+        "fields": {
+          "type": "array", "minItems": 1,
+          "items": {"type": "string", "minLength": 2},
+          "description": "该底盘合法的执行字段白名单（如 brake_pct/steer_deg 或 pitch_deg/climb_rate_mps）。仲裁器按此拒绝越权字段。"
+        },
+        "envelope": {
+          "type": "object",
+          "description": "字段名 -> {min, max} 硬包络。任何指令越界即拒绝。",
+          "additionalProperties": {"type": "object"}
+        }
+      }
+    },
+    "sim_only": {
+      "type": "boolean", "const": true,
+      "description": "v0.1 一切档案均未上目标硬件，必须显式承认 simulation-only。"
+    }
+  }
+}

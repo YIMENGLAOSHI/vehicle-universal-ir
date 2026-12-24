@@ -1,0 +1,7 @@
+﻿__pycache__/
+*.py[cod]
+*.mutbak
+*.bak
+.vercel/
+.vscode/
+.DS_Store

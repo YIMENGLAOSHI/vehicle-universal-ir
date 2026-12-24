@@ -1,0 +1,59 @@
+# CI: vehicle-universal-ir — 零依赖纪律（不装任何第三方包）
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 三个目录全部零依赖：kernel/、tools/、tests/ 只许标准库。
+      - name: 零依赖断言（含本目录互相导入豁免）
+        run: |
+          python3 - <<'PY'
+          import ast, sys, pathlib
+          std = {"argparse", "json", "os", "re", "sys", "__future__",
+                 "random", "hashlib", "time", "unittest"}
+          bad = []
+          for root in ("kernel", "tools", "tests"):
+              local = {p.stem for p in pathlib.Path(root).glob("*.py")}
+              allow = std | local
+              for f in pathlib.Path(root).glob("*.py"):
+                  mods = set()
+                  tree = ast.parse(f.read_text(encoding="utf-8"))
+                  for n in ast.walk(tree):
+                      if isinstance(n, ast.Import):
+                          mods |= {a.name.split(".")[0] for a in n.names}
+                      elif isinstance(n, ast.ImportFrom) and n.module and n.level == 0:
+                          mods.add(n.module.split(".")[0])
+                  extra = sorted(m for m in mods if m not in allow)
+                  if extra:
+                      bad.append("%s: %s" % (f, extra))
+          if bad:
+              sys.exit("非标准库依赖:\n" + "\n".join(bad))
+          print("OK 全目录零依赖")
+          PY
+
+      - name: JSON schema 可解析
+        run: python3 -c "import json,glob;[json.load(open(f,encoding='utf-8')) for f in glob.glob('schemas/*.json')+['conformance/vectors.json']];print('JSON OK')"
+
+      - name: 黄金向量（含必须被拦住的越界注入）
+        run: python3 tools/vehicle_check.py selftest
+
+      # CI 同款命令（run#8/run#10 教训：不许 pytest，discover 起点必须能找到测试）
+      - name: 内核与仲裁测试（确定性/延迟/三底盘场景/仲裁四拒/内核三拒）
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: 演示冒烟
+        run: python3 demo_fastslow.py

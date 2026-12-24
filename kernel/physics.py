@@ -1,0 +1,118 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""physics.py — 确定性快车道内核。
+
+设计契约（用户需求的一句话翻译）：
+  「前方有障碍物，不管什么交通工具都得停下」——这是**通用物理裁决**，
+   只依赖速度、减速能力、反应时间与距离，与底盘种类无关；
+  「汽车是轮子的操作，飞机是螺旋桨的操作」——这是**输出适配器**的事，
+   内核不产生任何底盘特定字段。
+
+解耦边界：
+  输入层（各底盘适配器）→ 归一 SensorFrame → 本内核 → 通用 PhysicsVerdict
+  → 仲裁器 → 输出适配器（按底盘生成 ActuationCommand）
+
+诚实边界：
+  a_max 取自 VehicleProfile 的**实测值**（该底盘在该工况下的制动/俯仰减速能力），
+  内核不做"摩擦力公式套所有底盘"的越界通用化——轮式的 μ 适配由地面适配器
+  换算进 max_decel 或由物理约束（PHYS1）核验；旋翼没有 μ，friction_mu=null。
+
+延迟：纯算术，无模型调用、无 token。实测千次调用均值见 tests/test_kernel.py。
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+
+G = 9.81
+SEVERITY_LADDER = ("ok", "watch", "critical", "collision_imminent")
+ACTION_BY_SEVERITY = {
+    "ok": "maintain",
+    "watch": "decel",
+    "critical": "brake_max",
+    "collision_imminent": "stop",     # 物理上停不下来时由仲裁转 evade（若底盘能力允许）
+}
+
+
+class KernelError(Exception):
+    """输入违反物理/时龄约束，拒绝裁决（宁可不裁决，不可乱裁决）。"""
+
+
+def _verdict_id(frame):
+    h = hashlib.sha256(json.dumps(frame, sort_keys=True,
+                                  ensure_ascii=False).encode("utf-8")).hexdigest()
+    return "urn:vehicle-ir:verdict:" + h[:16]
+
+
+def compute_verdict(profile, frame, now_ms=None):
+    """VehicleProfile + SensorFrame -> PhysicsVerdict（纯函数，可逐位复现）。"""
+    # --- 时龄守卫（AGE1）：过龄快照作废 ---
+    now = frame["timestamp_ms"] if now_ms is None else now_ms
+    age = now - frame["timestamp_ms"]
+    if age > frame["age_budget_ms"]:
+        raise KernelError("AGE1 快照时龄 %dms 超预算 %dms，拒绝裁决"
+                          % (age, frame["age_budget_ms"]))
+
+    # --- 底盘一致性（K1）：档案与快照必须同一底盘 ---
+    if profile["chassis_type"] != frame["chassis_type"]:
+        raise KernelError("K1 档案(%s)与快照(%s)底盘不一致"
+                          % (profile["chassis_type"], frame["chassis_type"]))
+
+    # --- 物理约束（PHYS1）：轮式减速不得超过 μ·g ---
+    a_max = float(profile["max_decel_mps2"])
+    if profile["chassis_type"] == "ground_wheel":
+        mu = frame.get("friction_mu")
+        if mu is None:
+            raise KernelError("PHYS2 轮式底盘缺 friction_mu，无法核验减速上限")
+        ceiling = mu * G
+        if a_max > ceiling + 1e-9:
+            raise KernelError("PHYS1 非物理：max_decel %.2f > μ·g %.2f（μ=%.2f）"
+                              % (a_max, ceiling, mu))
+
+    v = float(frame["speed_mps"])
+    t_r = float(profile["reaction_time_s"])
+    reaction = v * t_r
+    stopping = (v * v) / (2.0 * a_max) + reaction
+
+    ob = frame.get("obstacle") or {}
+    distance = float(ob.get("distance_m", 0.0)) if ob.get("present") else None
+    closing = float(ob.get("closing_speed_mps", 0.0)) if ob.get("present") else 0.0
+
+    if distance is None:
+        severity, action = "ok", "maintain"
+        margin, ttc = 0.0, None
+    else:
+        margin = distance - stopping
+        ttc = (distance / closing) if closing > 1e-9 else None
+        if margin < 0:
+            severity = "collision_imminent"
+        elif margin < 0.15 * stopping:
+            severity = "critical"
+        elif margin < 0.5 * stopping:
+            severity = "watch"
+        else:
+            severity = "ok"
+        action = ACTION_BY_SEVERITY[severity]
+        # TTC 更紧时升级（相对速度快的近目标）
+        if ttc is not None and ttc < 2.0 and severity in ("watch", "critical"):
+            severity = "collision_imminent"
+            action = "stop"
+
+    return {
+        "verdict_id": _verdict_id(frame),
+        "frame_ref": frame["frame_id"],
+        "chassis_type": profile["chassis_type"],
+        "speed_mps": v,
+        "a_max_mps2": round(a_max, 4),
+        "reaction_distance_m": round(reaction, 3),
+        "stopping_distance_m": round(stopping, 3),
+        "margin_m": round(margin, 3),
+        "severity": severity,
+        "required_action_class": action,
+        "computed_by": "deterministic_kernel",
+        "no_llm": True,
+    }
+
+
+def severity_rank(severity):
+    return SEVERITY_LADDER.index(severity)

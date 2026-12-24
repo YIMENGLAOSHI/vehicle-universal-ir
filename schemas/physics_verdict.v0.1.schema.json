@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vehicle-ir:verdict.v0.1.schema.json",
+  "title": "PhysicsVerdict v0.1 — 确定性物理裁决（快车道，无语言模型、无 token）",
+  "type": "object",
+  "required": ["verdict_id", "frame_ref", "chassis_type", "speed_mps", "a_max_mps2", "reaction_distance_m", "stopping_distance_m", "margin_m", "severity", "required_action_class", "computed_by", "no_llm"],
+  "additionalProperties": false,
+  "properties": {
+    "verdict_id": {"type": "string", "minLength": 3},
+    "frame_ref": {"type": "string", "minLength": 3},
+    "chassis_type": {"enum": ["ground_wheel", "rotorcraft", "fixed_wing", "marine", "legged"]},
+    "speed_mps": {"type": "number", "minimum": 0},
+    "a_max_mps2": {"type": "number", "exclusiveMinimum": 0},
+    "reaction_distance_m": {"type": "number", "minimum": 0},
+    "stopping_distance_m": {"type": "number", "minimum": 0},
+    "margin_m": {"type": "number", "description": "障碍距离 − 停车距离；负值即物理上撞得上"},
+    "severity": {"enum": ["ok", "watch", "critical", "collision_imminent"]},
+    "required_action_class": {"enum": ["maintain", "decel", "brake_max", "evade", "stop"]},
+    "computed_by": {"const": "deterministic_kernel"},
+    "no_llm": {"const": true}
+  }
+}

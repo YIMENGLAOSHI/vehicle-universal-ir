@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vehicle-ir:frame.v0.1.schema.json",
+  "title": "SensorFrame v0.1 — 各底盘适配器归一后的传感器快照（输入层出口，内核唯一入口）",
+  "type": "object",
+  "required": ["frame_id", "chassis_type", "timestamp_ms", "age_budget_ms", "speed_mps", "accel_mps2", "obstacle"],
+  "additionalProperties": false,
+  "properties": {
+    "frame_id": {"type": "string", "minLength": 3},
+    "chassis_type": {"enum": ["ground_wheel", "rotorcraft", "fixed_wing", "marine", "legged"]},
+    "timestamp_ms": {"type": "integer", "minimum": 0},
+    "age_budget_ms": {
+      "type": "integer", "minimum": 1, "maximum": 500,
+      "description": "快照最长可信时龄。裁决时超龄即失效（120km/h 下 100ms 偏差即 3.3 米——技术方案 §2.5）。"
+    },
+    "speed_mps": {"type": "number", "minimum": 0},
+    "accel_mps2": {"type": "number", "description": "IMU 纵向加速度（含制动/俯仰减速）"},
+    "obstacle": {
+      "type": "object",
+      "required": ["present"],
+      "additionalProperties": false,
+      "properties": {
+        "present": {"type": "boolean"},
+        "distance_m": {"type": "number", "minimum": 0},
+        "closing_speed_mps": {"type": "number", "minimum": 0},
+        "target_class": {"type": "string", "minLength": 2}
+      }
+    },
+    "friction_mu": {
+      "type": ["number", "null"], "minimum": 0, "maximum": 2,
+      "description": "地面附着系数估计。ground_wheel 必填（物理约束用），旋翼为 null。"
+    },
+    "grade_deg": {"type": "number", "minimum": -45, "maximum": 45},
+    "altitude_m": {"type": ["number", "null"], "minimum": 0},
+    "sensor_health": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "vision_ok": {"type": "boolean"},
+        "thermal_ok": {"type": "boolean"},
+        "radar_ok": {"type": "boolean"},
+        "imu_ok": {"type": "boolean"}
+      }
+    }
+  }
+}
