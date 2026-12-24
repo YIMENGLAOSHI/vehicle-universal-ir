@@ -157,11 +157,20 @@ class TestKernelRefusals(unittest.TestCase):
         with self.assertRaises(KernelError):
             compute_verdict(CAR, f, now_ms=1000 + 500)   # 超龄 500ms > 150ms
 
-    def test_nonphysical_decel_refused(self):
-        bad = dict(CAR, max_decel_mps2=12.0)             # μ=0.85 -> 上限 8.34
+    def test_spec_impossible_decel_refused(self):
+        """PHYS1(a)：档案超出物理可能（>1.4g）→ 拒裁决（规格错误）。"""
+        bad = dict(CAR, max_decel_mps2=20.0)
         f = gw_frame(25.0, 60.0, 25.0, mu=0.85)
         with self.assertRaises(KernelError):
             compute_verdict(bad, f)
+
+    def test_wet_road_clamps_capability(self):
+        """PHYS1(b)：湿地 μ·g < 档案能力 → 钳制为 μ·g，**不拒裁决**。
+        （run 前旧语义直接拒 —— demo_semantic 暴露：雨天不能没有裁决。）"""
+        f = gw_frame(25.0, 60.0, 25.0, mu=0.49)
+        v = compute_verdict(CAR, f)
+        self.assertAlmostEqual(v["a_max_mps2"], round(0.49 * 9.81, 4), places=3)
+        self.assertGreater(v["stopping_distance_m"], 25.0 ** 2 / (2 * 7.0))
 
     def test_chassis_mismatch_refused(self):
         f = rc_frame(25.0, 60.0, 25.0)

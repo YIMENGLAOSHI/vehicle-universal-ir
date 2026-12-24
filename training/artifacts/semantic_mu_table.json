@@ -1,0 +1,62 @@
+{
+ "artifact": "vehicle-universal-ir/semantic-mu-correction",
+ "bounds": {
+  "correction_abs_max": 0.25,
+  "note": "修正幅度硬钳制 ±0.25；引擎侧另受 PHYS1 (a_max ≤ μ·g) 上限"
+ },
+ "data": "synthetic multi-regime wheeled (n=6000, seed 20261225), FIXTURE_ONLY",
+ "deployment": "kernel/semantic_bridge.py 纯 stdlib 消费本表；模型本身不进引擎",
+ "features": [
+  "speed_mps",
+  "mu_obs",
+  "temp_c",
+  "regime_dry",
+  "regime_wet",
+  "regime_snow",
+  "regime_muddy"
+ ],
+ "metrics": {
+  "distill_max_deviation": 0.1682,
+  "model_mae": 0.0331,
+  "obs_baseline_mae": 0.0867
+ },
+ "self_sha256": "0cb505208523fb9e2adef6ea3d94f6fe937106c7694d7b1e7575108a1af0eac3",
+ "speed_buckets": [
+  [
+   0,
+   12
+  ],
+  [
+   12,
+   22
+  ],
+  [
+   22,
+   32
+  ],
+  [
+   32,
+   45
+  ]
+ ],
+ "table": {
+  "dry|b0": -0.0073,
+  "dry|b1": -0.0171,
+  "dry|b2": -0.0228,
+  "dry|b3": -0.0089,
+  "muddy|b0": -0.0861,
+  "muddy|b1": -0.0754,
+  "muddy|b2": -0.0805,
+  "muddy|b3": -0.0851,
+  "snow|b0": -0.099,
+  "snow|b1": -0.098,
+  "snow|b2": -0.094,
+  "snow|b3": -0.0894,
+  "wet|b0": -0.1193,
+  "wet|b1": -0.117,
+  "wet|b2": -0.1306,
+  "wet|b3": -0.1207
+ },
+ "trained_with": "scikit-learn GradientBoostingRegressor(n=200, depth=3)",
+ "version": "0.1.0"
+}

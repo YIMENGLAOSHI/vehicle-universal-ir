@@ -58,16 +58,20 @@ def compute_verdict(profile, frame, now_ms=None):
         raise KernelError("K1 档案(%s)与快照(%s)底盘不一致"
                           % (profile["chassis_type"], frame["chassis_type"]))
 
-    # --- 物理约束（PHYS1）：轮式减速不得超过 μ·g ---
+    # --- 物理约束（PHYS1）：两段式语义 ---
+    #   (a) 档案减速能力超出物理可能（> 1.4g，任何地面都不可能）→ 拒裁决（规格错误）；
+    #   (b) 档案能力 > μ·g（湿地天天的情形）→ **钳制** effective a_max = μ·g，
+    #       而不是拒绝 —— 雨天必须有裁决；拒裁决等于雨天无安全网。
+    #     （demo_semantic.py 暴露了旧语义的缺陷：μ=0.49 时内核直接拒，无裁决可用。）
     a_max = float(profile["max_decel_mps2"])
     if profile["chassis_type"] == "ground_wheel":
         mu = frame.get("friction_mu")
         if mu is None:
             raise KernelError("PHYS2 轮式底盘缺 friction_mu，无法核验减速上限")
-        ceiling = mu * G
-        if a_max > ceiling + 1e-9:
-            raise KernelError("PHYS1 非物理：max_decel %.2f > μ·g %.2f（μ=%.2f）"
-                              % (a_max, ceiling, mu))
+        if a_max > 1.4 * G:
+            raise KernelError("PHYS1 规格错误：max_decel %.2f 超出物理可能（>1.4g）"
+                              % a_max)
+        a_max = min(a_max, mu * G)
 
     v = float(frame["speed_mps"])
     t_r = float(profile["reaction_time_s"])

@@ -27,11 +27,15 @@ class TestMotorcycle(unittest.TestCase):
         self.assertIn("brake_pct", c["payload"])
         self.assertNotIn("lean_deg", c["payload"])   # 直线急刹不压弯
 
-    def test_nonphysical_decel_refused(self):
-        bad = dict(MOTORCYCLE, max_decel_mps2=10.0)  # μ=0.8 → 上限 7.85
+    def test_wet_clamps_and_spec_impossible_refused(self):
+        """PHYS1 两段语义：μ·g < 能力 → 钳制；>1.4g → 拒（规格错误）。"""
+        wet = dict(MOTORCYCLE, max_decel_mps2=10.0)   # μ=0.8 → 钳到 7.848
         f = to_sensor_frame_ground_wheel(
             {"speed_mps": 20.0, "distance_m": 30.0, "closing_speed_mps": 20.0,
              "friction_mu": 0.8, "timestamp_ms": TS})
+        v = compute_verdict(wet, f)
+        self.assertAlmostEqual(v["a_max_mps2"], round(0.8 * 9.81, 4), places=3)
+        bad = dict(MOTORCYCLE, max_decel_mps2=20.0)   # >1.4g → 拒
         with self.assertRaises(KernelError):
             compute_verdict(bad, f)
 
