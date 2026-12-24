@@ -1,0 +1,41 @@
+{
+ "file": "lean/EStop.lean",
+ "file_sha256": "057571512cfeef4c620985b49cca2fda2d4c03e4f76ae7be49dfe2f8cc9b58a2",
+ "compiler": "Lean 4.37.1 (elan)",
+ "compile_ok": true,
+ "compile_output_sha256": "71a6e8ad539dbd09096ab9f1bd4a9853aaabcaf00dac8545b01af6ede2be3d6c",
+ "axioms": [
+  "propext",
+  "Classical.choice"
+ ],
+ "axioms_class": "AXIOM-DEPENDENT（PKI-2：propext+Classical.choice，非空公理集档，如实标注）",
+ "forbidden_strings": [
+  "sorry",
+  "native_decide",
+  "admit"
+ ],
+ "tamper_controls": [
+  {
+   "variant": "estop-demoted",
+   "sha256": "3095b67f9141cc4e8a47a219a08befc183f60f0ebeb9520fd9447e82d8ac4193",
+   "compile_rc": 1,
+   "compile_failed": true,
+   "note": "编译失败即拦截；若编译通过，靠回执哈希不匹配拦截"
+  },
+  {
+   "variant": "cap-raised",
+   "sha256": "eb8102d92bdb0597e47810f4d6ff6e68a5d8b64ad43e47f231ac35518f49b5fd",
+   "compile_rc": 1,
+   "compile_failed": true,
+   "note": "编译失败即拦截；若编译通过，靠回执哈希不匹配拦截"
+  },
+  {
+   "variant": "theorem-dropped",
+   "sha256": "3503d310df1994922e7a8f775fdc3be7c11e04c6579118bd7b578cc4f8c6a3a6",
+   "compile_rc": 1,
+   "compile_failed": true,
+   "note": "编译失败即拦截；若编译通过，靠回执哈希不匹配拦截"
+  }
+ ],
+ "note": "CI 只校验本回执与文件哈希/禁词，不装 Lean；重验证需本地 lean。"
+}

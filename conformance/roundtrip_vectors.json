@@ -1,0 +1,186 @@
+[
+ {
+  "id": "rt-can-brake40",
+  "kind": "can",
+  "input": {
+   "command_id": 419369120,
+   "data_hex": "280001"
+  },
+  "wire": {
+   "can_id": 419369120,
+   "dlc": 3,
+   "data_hex": "280001"
+  }
+ },
+ {
+  "id": "rt-can-brake100",
+  "kind": "can",
+  "input": {
+   "command_id": 419369121,
+   "data_hex": "640001"
+  },
+  "wire": {
+   "can_id": 419369121,
+   "dlc": 3,
+   "data_hex": "640001"
+  }
+ },
+ {
+  "id": "rt-can-brake15",
+  "kind": "can",
+  "input": {
+   "command_id": 419369122,
+   "data_hex": "0f0001"
+  },
+  "wire": {
+   "can_id": 419369122,
+   "dlc": 3,
+   "data_hex": "0f0001"
+  }
+ },
+ {
+  "id": "rt-can-steer-left",
+  "kind": "can",
+  "input": {
+   "command_id": 419369123,
+   "data_hex": "3c0c01"
+  },
+  "wire": {
+   "can_id": 419369123,
+   "dlc": 3,
+   "data_hex": "3c0c01"
+  }
+ },
+ {
+  "id": "rt-can-steer-right",
+  "kind": "can",
+  "input": {
+   "command_id": 419369124,
+   "data_hex": "3cf401"
+  },
+  "wire": {
+   "can_id": 419369124,
+   "dlc": 3,
+   "data_hex": "3cf401"
+  }
+ },
+ {
+  "id": "rt-can-brake60-steer",
+  "kind": "can",
+  "input": {
+   "command_id": 419369125,
+   "data_hex": "3c1201"
+  },
+  "wire": {
+   "can_id": 419369125,
+   "dlc": 3,
+   "data_hex": "3c1201"
+  }
+ },
+ {
+  "id": "rt-can-maintain",
+  "kind": "can",
+  "input": {
+   "command_id": 419369126,
+   "data_hex": "000001"
+  },
+  "wire": {
+   "can_id": 419369126,
+   "dlc": 3,
+   "data_hex": "000001"
+  }
+ },
+ {
+  "id": "rt-can-max-fields",
+  "kind": "can",
+  "input": {
+   "command_id": 536870911,
+   "data_hex": "64e201"
+  },
+  "wire": {
+   "can_id": 536870911,
+   "dlc": 3,
+   "data_hex": "64e201"
+  }
+ },
+ {
+  "id": "rt-mav-pitch-25-climb5",
+  "kind": "mavlink",
+  "input": {
+   "msgid": 8100,
+   "payload_hex": "0000c8c10000a04000000000",
+   "seq": 0
+  },
+  "wire_hex": "fd0c0000000101a41f000000c8c10000a04000000000c6f1"
+ },
+ {
+  "id": "rt-mav-pitch-10-climb2",
+  "kind": "mavlink",
+  "input": {
+   "msgid": 8100,
+   "payload_hex": "000020c10000004000000000",
+   "seq": 1
+  },
+  "wire_hex": "fd0c0000010101a41f00000020c100000040000000005d2f"
+ },
+ {
+  "id": "rt-mav-pitch-0-hover",
+  "kind": "mavlink",
+  "input": {
+   "msgid": 8100,
+   "payload_hex": "000000000000000000000000",
+   "seq": 2
+  },
+  "wire_hex": "fd0c0000020101a41f000000000000000000000000005c64"
+ },
+ {
+  "id": "rt-mav-pitch-5-climb0",
+  "kind": "mavlink",
+  "input": {
+   "msgid": 8100,
+   "payload_hex": "0000a0400000000000000000",
+   "seq": 3
+  },
+  "wire_hex": "fd0c0000030101a41f000000a040000000000000000089eb"
+ },
+ {
+  "id": "rt-mav-pitch-25-climb0",
+  "kind": "mavlink",
+  "input": {
+   "msgid": 8100,
+   "payload_hex": "0000c8c10000000000000000",
+   "seq": 4
+  },
+  "wire_hex": "fd0c0000040101a41f000000c8c10000000000000000c616"
+ },
+ {
+  "id": "rt-mav-pitch-15-climb-neg",
+  "kind": "mavlink",
+  "input": {
+   "msgid": 8100,
+   "payload_hex": "000070c1000040c000000000",
+   "seq": 5
+  },
+  "wire_hex": "fd0c0000050101a41f00000070c1000040c000000000667f"
+ },
+ {
+  "id": "rt-mav-pitch-20-climb3",
+  "kind": "mavlink",
+  "input": {
+   "msgid": 8100,
+   "payload_hex": "0000a0c10000404000000000",
+   "seq": 6
+  },
+  "wire_hex": "fd0c0000060101a41f000000a0c100004040000000000441"
+ },
+ {
+  "id": "rt-mav-pitch-1-climb1",
+  "kind": "mavlink",
+  "input": {
+   "msgid": 8100,
+   "payload_hex": "000080bf0000803f00000000",
+   "seq": 7
+  },
+  "wire_hex": "fd0c0000070101a41f00000080bf0000803f000000009e25"
+ }
+]
