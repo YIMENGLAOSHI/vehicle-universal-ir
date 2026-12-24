@@ -66,6 +66,24 @@ def build_command(verdict, profile, lane="fast_override",
         elif action == "evade":
             payload["pitch_deg"] = env.get("pitch_deg", {}).get("min", -10)
             payload["climb_rate_mps"] = env.get("climb_rate_mps", {}).get("max", 2.0)
+    elif chassis == "fixed_wing":
+        env = profile["actuators"].get("envelope", {})
+        if action in ("decel", "brake_max", "stop"):
+            payload["throttle_pct"] = env.get("throttle_pct", {}).get("min", 0)
+            if action in ("brake_max", "stop"):
+                payload["climb_rate_mps"] = env.get("climb_rate_mps", {}).get("max", 5.0)
+        elif action == "evade":
+            payload["throttle_pct"] = env.get("throttle_pct", {}).get("min", 0)
+            payload["pitch_deg"] = env.get("pitch_deg", {}).get("max", 15)
+            payload["climb_rate_mps"] = env.get("climb_rate_mps", {}).get("max", 8.0)
+    elif chassis == "marine":
+        env = profile["actuators"].get("envelope", {})
+        if action in ("decel", "brake_max", "stop"):
+            payload["reverse_thrust_pct"] = env.get("reverse_thrust_pct", {}).get("max", 100)
+        elif action == "evade":
+            payload["reverse_thrust_pct"] = env.get("reverse_thrust_pct", {}).get("max", 100)
+            payload["ballast_pct"] = env.get("ballast_pct", {}).get("max", 100)
+            payload["pitch_deg"] = env.get("pitch_deg", {}).get("max", 20)
 
     allowed = {"command_id", "verdict_ref", "chassis_type", "lane", "payload",
                "advisory_text"}
