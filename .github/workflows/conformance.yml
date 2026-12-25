@@ -52,6 +52,29 @@ jobs:
       - name: JSON schema 可解析
         run: python3 -c "import json,glob;[json.load(open(f,encoding='utf-8')) for f in glob.glob('schemas/*.json')+glob.glob('conformance/*.json')+glob.glob('receipts/*.json')];print('JSON OK')"
 
+      # 卫生四门（文档 §2.2 要求沉淀的预防机制）。复用 tools/ci_mirror.py 的同一实现，
+      # 不再在 CI 与本地各写一遍规则——那正是本仓反复踩过的漂移源。
+      - name: 卫生门（行尾取证 / workflow 模板 / Schema 契约 / README 指标对账）
+        run: |
+          python3 - <<'PY'
+          import subprocess, sys
+          sys.path.insert(0, "tools")
+          import ci_mirror as M
+          fails = []
+          for name, fn in (("行尾取证", M.eol_gate),
+                           ("workflow 模板体检", M.workflow_gate),
+                           ("Schema 契约红线", M.schema_gate)):
+              ok, note = fn()
+              print("%-4s %s：%s" % ("OK" if ok else "FAIL", name, note))
+              if not ok:
+                  fails.append(name)
+          rc = subprocess.run([sys.executable, "tools/metrics_gate.py"]).returncode
+          print("%-4s README 指标对账" % ("OK" if rc == 0 else "FAIL"))
+          if rc:
+              fails.append("指标对账")
+          sys.exit(1 if fails else 0)
+          PY
+
       - name: 黄金向量（含必须被拦住的越界注入）
         run: python3 tools/vehicle_check.py selftest
 
