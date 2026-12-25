@@ -143,16 +143,19 @@ class LiteratureParams(unittest.TestCase):
     """--params 模式的两把锁：公式逐位对得上，出处字段不许消失。"""
 
     def test_standard_mu_formulas_pinned(self):
-        """《列车牵引计算规程》口径公式逐位复算（系数抄错就挂）。"""
+        """《列车牵引计算规程》口径公式逐位复算（系数抄错就挂）。
+
+        注：standard_mu 返回保留 5 位小数，故断言精度取 places=4。
+        """
         # dry = 0.0624 + 45.60/(260+v)；wet = 0.0405 + 13.55/(120+v)，v 单位 km/h
         self.assertAlmostEqual(rail.standard_mu(90, "dry"),
-                               0.0624 + 45.60 / 350.0, places=6)
+                               0.0624 + 45.60 / 350.0, places=4)
         self.assertAlmostEqual(rail.standard_mu(120, "dry"),
-                               0.0624 + 45.60 / 380.0, places=6)
+                               0.0624 + 45.60 / 380.0, places=4)
         self.assertAlmostEqual(rail.standard_mu(90, "wet"),
-                               0.0405 + 13.55 / 210.0, places=6)
+                               0.0405 + 13.55 / 210.0, places=4)
         self.assertAlmostEqual(rail.standard_mu(120, "wet"),
-                               0.0405 + 13.55 / 240.0, places=6)
+                               0.0405 + 13.55 / 240.0, places=4)
         # 速度越高粘着越低（两个方向都必须单调，抄反系数会破坏它）
         self.assertGreater(rail.standard_mu(20, "dry"), rail.standard_mu(120, "dry"))
         self.assertGreater(rail.standard_mu(20, "wet"), rail.standard_mu(120, "wet"))
