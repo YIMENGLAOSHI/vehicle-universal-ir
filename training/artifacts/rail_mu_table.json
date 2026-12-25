@@ -1,0 +1,88 @@
+{
+ "artifact": "vehicle-universal-ir/rail-mu-correction",
+ "bounds": {
+  "correction_abs_max": 0.25,
+  "note": "修正幅度硬钳制 ±0.25；引擎侧另受 a_max ≤ μ·g 上限"
+ },
+ "data": "POLACH-form literature-anchored simulator + injected optimism bias; n=3120 (seed 20261225) over 12 lines, 4 held out by line. FIXTURE_ONLY — 非线路实测，不得引用为真实验证。",
+ "deployment": "kernel/semantic_bridge.py 消费本表；模型不进引擎",
+ "features": [
+  "speed_mps",
+  "mu_obs",
+  "regime_dry",
+  "regime_wet",
+  "regime_contaminated",
+  "train_len_m"
+ ],
+ "model": {
+  "kind": "binned-median residual table",
+  "bins": 9,
+  "linear_factor": 0.69085
+ },
+ "metrics": {
+  "held_out_lines": [
+   0,
+   3,
+   6,
+   9
+  ],
+  "arms": {
+   "A_no_correction": {
+    "n": 1040,
+    "mae_m": 24.1626,
+    "danger_rate": 0.3212,
+    "p95_m": 145.376
+   },
+   "B_linear_factor": {
+    "n": 1040,
+    "mae_m": 12.593,
+    "danger_rate": 0.3183,
+    "p95_m": 75.505
+   },
+   "C_binned_table": {
+    "n": 1040,
+    "mae_m": 7.4455,
+    "danger_rate": 0.1067,
+    "p95_m": 44.187
+   },
+   "D_permuted_control": {
+    "n": 1040,
+    "mae_m": 10.1221,
+    "danger_rate": 0.1663,
+    "p95_m": 60.34
+   },
+   "E_signflip_control": {
+    "n": 1040,
+    "mae_m": 24.8058,
+    "danger_rate": 0.3212,
+    "p95_m": 147.33
+   }
+  }
+ },
+ "speed_buckets": [
+  [
+   0.0,
+   10.0
+  ],
+  [
+   10.0,
+   18.0
+  ],
+  [
+   18.0,
+   27.8
+  ]
+ ],
+ "table": {
+  "contaminated|b0": -0.07719,
+  "contaminated|b1": -0.07884,
+  "contaminated|b2": -0.07865,
+  "dry|b0": -0.02096,
+  "dry|b1": -0.0201,
+  "dry|b2": -0.02042,
+  "wet|b0": -0.08072,
+  "wet|b1": -0.07829,
+  "wet|b2": -0.08052
+ },
+ "self_sha256": "5b37545ff82a6efd71a7b97d925d2d54a583b3a95dc7d30fb59ea2d516cd8ca5"
+}

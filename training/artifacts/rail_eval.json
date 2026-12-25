@@ -1,0 +1,58 @@
+{
+ "seed": 20261225,
+ "arms": {
+  "A_no_correction": {
+   "n": 1040,
+   "mae_m": 24.1626,
+   "danger_rate": 0.3212,
+   "p95_m": 145.376
+  },
+  "B_linear_factor": {
+   "n": 1040,
+   "mae_m": 12.593,
+   "danger_rate": 0.3183,
+   "p95_m": 75.505
+  },
+  "C_binned_table": {
+   "n": 1040,
+   "mae_m": 7.4455,
+   "danger_rate": 0.1067,
+   "p95_m": 44.187
+  },
+  "D_permuted_control": {
+   "n": 1040,
+   "mae_m": 10.1221,
+   "danger_rate": 0.1663,
+   "p95_m": 60.34
+  },
+  "E_signflip_control": {
+   "n": 1040,
+   "mae_m": 24.8058,
+   "danger_rate": 0.3212,
+   "p95_m": 147.33
+  }
+ },
+ "gates": [
+  [
+   "优于 A（不修正）",
+   true
+  ],
+  [
+   "优于 B（全局线性因子 k=0.691）",
+   true
+  ],
+  [
+   "危险侧误差下降（≤A）",
+   true
+  ],
+  [
+   "分桶对应有价值（C 优于打乱表 D）",
+   true
+  ],
+  [
+   "修正方向可信（C 优于取反表 E，且 E 劣于 A）",
+   true
+  ]
+ ],
+ "linear_factor": 0.69085
+}
