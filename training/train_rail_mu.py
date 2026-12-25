@@ -47,27 +47,37 @@ N_PER_LINE = 260
 MISLABEL = 0.10               # 表面条件识别错误率
 
 
-def gen():
+def gen(lit=None):
+    """lit=None：Polach 形式基线（原 FIXTURE 模式）；
+    lit=dict：文献模式（--params）——μ 基线换《列车牵引计算规程》口径的
+    速度相关公式（dry/wet 两档，规程没有 contaminated，不发明），
+    波速用文献值。注入偏差、闭环、判定全部不变——这就是 §5 的
+    "换真参数、跑同一套判定"。"""
     rnd = random.Random(SEED)
+    regimes = lit["regimes"] if lit else REGIMES
     rows = []
     for line in range(LINES):
         for _ in range(N_PER_LINE):
-            reg_true = REGIMES[rnd.randrange(len(REGIMES))]
+            reg_true = regimes[rnd.randrange(len(regimes))]
             v = round(rnd.uniform(4.0, 27.8), 2)
             creep = round(rnd.uniform(0.01, 0.06), 4)
             train_len = round(rnd.uniform(300.0, 1050.0), 1)
-            mu_true = rail.polach_mu(reg_true, creep)
+            if lit:
+                mu_true = rail.standard_mu(v * 3.6, reg_true)
+            else:
+                mu_true = rail.polach_mu(reg_true, creep)
             # 车载估计：偏乐观 + 噪声
             mu_obs = mu_true * OPTIMISM[reg_true] + rnd.gauss(0.0, 0.012)
             mu_obs = round(max(0.03, min(0.60, mu_obs)), 4)
             # 识别出的表面条件有错误率
             if rnd.random() < MISLABEL:
-                others = [x for x in REGIMES if x != reg_true]
+                others = [x for x in regimes if x != reg_true]
                 reg_obs = others[rnd.randrange(len(others))]
             else:
                 reg_obs = reg_true
             a_true = min(rail.RAIL_FREIGHT["max_decel_mps2"], mu_true * rail.G)
-            t_react = rail.effective_reaction_s(train_len)
+            t_react = rail.effective_reaction_s(train_len, wave_speed_mps=lit["wave_mps"]) if lit \
+                else rail.effective_reaction_s(train_len)
             stop_true = rail.stopping_distance_m(v, a_true, t_react)
             rows.append({"line": line, "regime_true": reg_true, "regime_obs": reg_obs,
                          "speed_mps": v, "creepage": creep, "train_len_m": train_len,
@@ -92,16 +102,17 @@ def fit_table(rows):
     return table
 
 
-def stop_pred(row, mu_used):
+def stop_pred(row, mu_used, wave_mps=None):
     a = min(rail.RAIL_FREIGHT["max_decel_mps2"], mu_used * rail.G)
-    return rail.stopping_distance_m(row["speed_mps"], a,
-                                    rail.effective_reaction_s(row["train_len_m"]))
+    t = rail.effective_reaction_s(row["train_len_m"], wave_speed_mps=wave_mps) \
+        if wave_mps else rail.effective_reaction_s(row["train_len_m"])
+    return rail.stopping_distance_m(row["speed_mps"], a, t)
 
 
-def evaluate(rows, mu_of):
+def evaluate(rows, mu_of, wave_mps=None):
     errs, danger = [], 0
     for r in rows:
-        p = stop_pred(r, mu_of(r))
+        p = stop_pred(r, mu_of(r), wave_mps)
         errs.append(abs(p - r["stop_true"]))
         if p < r["stop_true"] * 0.95:          # 低估刹停距离 >5% = 危险侧
             danger += 1
@@ -115,10 +126,23 @@ def evaluate(rows, mu_of):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true",
-                    help="复算并与已提交工件比对（CI 用）")
+                    help="复算并与已提交工件比对（CI 用；比对 --params 对应的 _lit 工件）")
+    ap.add_argument("--params", default=None,
+                    help="文献参数集路径（如 kernel/data/rail_line_params.json）："
+                         "μ 基线换《列车牵引计算规程》口径公式、波速换文献值，"
+                         "闭环与判定原样重跑（§5 的取数落地）")
     a = ap.parse_args()
 
-    rows = gen()
+    lit = None
+    wave = None
+    suffix = ""
+    if a.params:
+        prm = rail.load_params(a.params)
+        wave = float(prm["brake_wave_speed"]["value_used_mps"])
+        lit = {"regimes": ["dry", "wet"], "wave_mps": wave}
+        suffix = "_lit"
+
+    rows = gen(lit)
     calib = [r for r in rows if r["line"] % 3 != 0]          # 8 条
     held = [r for r in rows if r["line"] % 3 == 0]           # 4 条，整线路留出
     table = fit_table(calib)
@@ -136,9 +160,9 @@ def main():
     k_lin = ratio[len(ratio) // 2]
 
     arms = {
-        "A_no_correction": evaluate(held, lambda r: r["mu_obs"]),
-        "B_linear_factor": evaluate(held, lambda r: r["mu_obs"] * k_lin),
-        "C_binned_table": evaluate(held, mu_model),
+        "A_no_correction": evaluate(held, lambda r: r["mu_obs"], wave),
+        "B_linear_factor": evaluate(held, lambda r: r["mu_obs"] * k_lin, wave),
+        "C_binned_table": evaluate(held, mu_model, wave),
     }
 
     # 置换对照：把表键打乱（修正值贴到错误的表面条件上）
@@ -155,7 +179,7 @@ def main():
         mu, _ = semantic_bridge.correct_mu(r["mu_obs"], feats, art)
         return mu
 
-    arms["D_permuted_control"] = evaluate(held, mu_perm)
+    arms["D_permuted_control"] = evaluate(held, mu_perm, wave)
 
     # 反向对照：把学到的修正**取反**贴上（方向错就一定更差，否则方向不可信）
     def mu_signflip(r):
@@ -166,7 +190,7 @@ def main():
         mu, _ = semantic_bridge.correct_mu(r["mu_obs"], feats, art)
         return mu
 
-    arms["E_signflip_control"] = evaluate(held, mu_signflip)
+    arms["E_signflip_control"] = evaluate(held, mu_signflip, wave)
 
     # 对照设计的更正（第一版留下的教训，写在这里不删）：
     #   原先要求「打乱表 D 不得优于 A」，但本场景所有桶残差**同号**（μ 一律被高估），
@@ -187,14 +211,22 @@ def main():
                arms["C_binned_table"]["mae_m"] < arms["E_signflip_control"]["mae_m"]
                and arms["E_signflip_control"]["mae_m"] > arms["A_no_correction"]["mae_m"]))
 
+    if lit:
+        data_note = ("LITERATURE_CITED: μ 基线=《列车牵引计算规程》口径速度公式(dry/wet)、"
+                     "制动波速=%.0f m/s（120 型阀，两来源交叉），均为已引文献值而非线路实测；"
+                     "再叠加注入的乐观偏差。n=%d (seed %d)，%d 条线路按线路留出 4 条。"
+                     % (wave, len(rows), SEED, LINES))
+    else:
+        data_note = ("POLACH-form literature-anchored simulator + injected optimism bias; "
+                     "n=%d (seed %d) over %d lines, 4 held out by line. "
+                     "FIXTURE_ONLY — 非线路实测，不得引用为真实验证。"
+                     % (len(rows), SEED, LINES))
+
     art = {
-        "artifact": "vehicle-universal-ir/rail-mu-correction",
+        "artifact": "vehicle-universal-ir/rail-mu-correction" + suffix,
         "bounds": {"correction_abs_max": semantic_bridge.CORRECTION_ABS_MAX,
                    "note": "修正幅度硬钳制 ±0.25；引擎侧另受 a_max ≤ μ·g 上限"},
-        "data": ("POLACH-form literature-anchored simulator + injected optimism bias; "
-                 "n=%d (seed %d) over %d lines, 4 held out by line. "
-                 "FIXTURE_ONLY — 非线路实测，不得引用为真实验证。"
-                 % (len(rows), SEED, LINES)),
+        "data": data_note,
         "deployment": "kernel/semantic_bridge.py 消费本表；模型不进引擎",
         "features": ["speed_mps", "mu_obs", "regime_dry", "regime_wet",
                      "regime_contaminated", "train_len_m"],
@@ -211,8 +243,8 @@ def main():
 
     out_dir = os.path.join(HERE, "artifacts")
     os.makedirs(out_dir, exist_ok=True)
-    tp = os.path.join(out_dir, "rail_mu_table.json")
-    ep = os.path.join(out_dir, "rail_eval.json")
+    tp = os.path.join(out_dir, "rail_mu_table%s.json" % suffix)
+    ep = os.path.join(out_dir, "rail_eval%s.json" % suffix)
 
     if a.check:
         old = json.load(open(tp, encoding="utf-8"))
@@ -240,7 +272,8 @@ def main():
     for label, passed in ok:
         allok = allok and passed
         print("   [%s] %s" % ("OK  " if passed else "FAIL", label))
-    print("\n   工件 = training/artifacts/rail_mu_table.json  sha=%s" % art["self_sha256"][:16])
+    print("\n   工件 = training/artifacts/rail_mu_table%s.json  sha=%s"
+          % (suffix, art["self_sha256"][:16]))
     return 0 if allok else 1
 
 

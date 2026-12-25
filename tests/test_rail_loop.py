@@ -139,5 +139,42 @@ class TestBridgeOnRail(unittest.TestCase):
         self.assertTrue(info["clamped_by_phys1"] or a_max <= prof["max_decel_mps2"])
 
 
+class LiteratureParams(unittest.TestCase):
+    """--params 模式的两把锁：公式逐位对得上，出处字段不许消失。"""
+
+    def test_standard_mu_formulas_pinned(self):
+        """《列车牵引计算规程》口径公式逐位复算（系数抄错就挂）。"""
+        # dry = 0.0624 + 45.60/(260+v)；wet = 0.0405 + 13.55/(120+v)，v 单位 km/h
+        self.assertAlmostEqual(rail.standard_mu(90, "dry"),
+                               0.0624 + 45.60 / 350.0, places=6)
+        self.assertAlmostEqual(rail.standard_mu(120, "dry"),
+                               0.0624 + 45.60 / 380.0, places=6)
+        self.assertAlmostEqual(rail.standard_mu(90, "wet"),
+                               0.0405 + 13.55 / 210.0, places=6)
+        self.assertAlmostEqual(rail.standard_mu(120, "wet"),
+                               0.0405 + 13.55 / 240.0, places=6)
+        # 速度越高粘着越低（两个方向都必须单调，抄反系数会破坏它）
+        self.assertGreater(rail.standard_mu(20, "dry"), rail.standard_mu(120, "dry"))
+        self.assertGreater(rail.standard_mu(20, "wet"), rail.standard_mu(120, "wet"))
+
+    def test_standard_mu_rejects_invention(self):
+        """规程口径没有 contaminated 档——要它就必须报错，不许顺手发明一个。"""
+        with self.assertRaises(KeyError):
+            rail.standard_mu(90, "contaminated")
+        with self.assertRaises(ValueError):
+            rail.standard_mu(-5, "dry")
+
+    def test_params_file_carries_provenance(self):
+        """参数文件必须自带出处与"仍未核实"清单——防止日后被当成实测引用。"""
+        prm = rail.load_params()
+        self.assertEqual(prm["provenance"], "LITERATURE_CITED")
+        self.assertIn("source", prm["adhesion"])
+        self.assertIsInstance(prm["brake_wave_speed"]["sources"], list)
+        self.assertGreaterEqual(len(prm["brake_wave_speed"]["sources"]), 2)
+        lo, hi = prm["brake_wave_speed"]["emergency_mps_range"]
+        self.assertTrue(lo <= prm["brake_wave_speed"]["value_used_mps"] <= hi)
+        self.assertGreaterEqual(len(prm["still_unverified"]), 3)
+
+
 if __name__ == "__main__":
     unittest.main()

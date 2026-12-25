@@ -18,6 +18,9 @@
 """
 from __future__ import annotations
 
+import json
+import os
+
 G = 9.81
 
 # Polach 形式参数：f = |f0 * ((1-A)·e^(-B·|w|) + A)|，w 为 creepage
@@ -30,6 +33,38 @@ POLACH = {
 
 # 制动波传播速度（m/s）——典型量级，**进入该行业前须用规范/线路数据替换**
 WAVE_SPEED_MPS = 150.0
+
+# 文献参数集（docs/INDUSTRY-SELECTION.md §5 取数结果，出处逐项见 JSON）：
+# 装载后 WAVE_SPEED 变为文献值（272 m/s，120 型阀紧急制动波速，两来源交叉），
+# 并提供《列车牵引计算规程》口径的速度相关粘着公式 standard_mu()。
+PARAMS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           "data", "rail_line_params.json")
+
+
+def load_params(path=None):
+    """读取文献参数集。失败不静默——按参数跑就必须带上出处。"""
+    p = path or PARAMS_PATH
+    with open(p, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def standard_mu(v_kmh, surface):
+    """《列车牵引计算规程》口径粘着系数（速度相关）：
+    dry = 0.0624 + 45.60/(260+v)；wet = 0.0405 + 13.55/(120+v)。
+
+    与 polach_mu 的分工：polach 是"机理形式"（含 creepage），本公式是
+    "牵引计算口径"（不含 creepage）。--params 模式下基线换用本公式，
+    对应"工程上真正拿来算制动距离的那套数"。出处见 rail_line_params.json。
+    只支持 dry/wet——规程口径没有 contaminated 档，不发明。
+    """
+    if surface not in ("dry", "wet"):
+        raise KeyError("标准口径只有 dry/wet（%r 不在）——污染态须实测，不猜" % surface)
+    v = float(v_kmh)
+    if v < 0:
+        raise ValueError("STDM1 速度不得为负")
+    mu = (0.0624 + 45.60 / (260.0 + v)) if surface == "dry" \
+        else (0.0405 + 13.55 / (120.0 + v))
+    return round(mu, 5)
 
 RAIL_FREIGHT = {
     "profile_id": "urn:vehicle-ir:profile:rail-freight-10k",

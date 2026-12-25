@@ -1,0 +1,85 @@
+{
+ "artifact": "vehicle-universal-ir/rail-mu-correction_lit",
+ "bounds": {
+  "correction_abs_max": 0.25,
+  "note": "修正幅度硬钳制 ±0.25；引擎侧另受 a_max ≤ μ·g 上限"
+ },
+ "data": "LITERATURE_CITED: μ 基线=《列车牵引计算规程》口径速度公式(dry/wet)、制动波速=272 m/s（120 型阀，两来源交叉），均为已引文献值而非线路实测；再叠加注入的乐观偏差。n=3120 (seed 20261225)，12 条线路按线路留出 4 条。",
+ "deployment": "kernel/semantic_bridge.py 消费本表；模型不进引擎",
+ "features": [
+  "speed_mps",
+  "mu_obs",
+  "regime_dry",
+  "regime_wet",
+  "regime_contaminated",
+  "train_len_m"
+ ],
+ "model": {
+  "kind": "binned-median residual table",
+  "bins": 6,
+  "linear_factor": 0.8255
+ },
+ "metrics": {
+  "held_out_lines": [
+   0,
+   3,
+   6,
+   9
+  ],
+  "arms": {
+   "A_no_correction": {
+    "n": 1040,
+    "mae_m": 20.6847,
+    "danger_rate": 0.4856,
+    "p95_m": 97.211
+   },
+   "B_linear_factor": {
+    "n": 1040,
+    "mae_m": 11.8367,
+    "danger_rate": 0.4221,
+    "p95_m": 54.85
+   },
+   "C_binned_table": {
+    "n": 1040,
+    "mae_m": 7.651,
+    "danger_rate": 0.15,
+    "p95_m": 38.514
+   },
+   "D_permuted_control": {
+    "n": 1040,
+    "mae_m": 17.028,
+    "danger_rate": 0.376,
+    "p95_m": 75.725
+   },
+   "E_signflip_control": {
+    "n": 1040,
+    "mae_m": 23.2997,
+    "danger_rate": 0.4856,
+    "p95_m": 112.665
+   }
+  }
+ },
+ "speed_buckets": [
+  [
+   0.0,
+   10.0
+  ],
+  [
+   10.0,
+   18.0
+  ],
+  [
+   18.0,
+   27.8
+  ]
+ ],
+ "table": {
+  "dry|b0": -0.01695,
+  "dry|b1": -0.01406,
+  "dry|b2": -0.01346,
+  "wet|b0": -0.05753,
+  "wet|b1": -0.05353,
+  "wet|b2": -0.04662
+ },
+ "self_sha256": "2513b7142d8242d37c27a83654d8008b5c306ceecb09051a1c29d057c0b9c7f3"
+}
