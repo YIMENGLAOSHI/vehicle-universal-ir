@@ -125,3 +125,55 @@ def pack_attitude(pitch_deg, climb_rate_mps):
 def unpack_attitude(payload):
     pitch, climb, _ = struct.unpack("<fff", bytes(payload)[:12])
     return {"pitch_deg": round(pitch, 4), "climb_rate_mps": round(climb, 4)}
+
+
+# -------------------------------------------------  marine / 潜艇执行量打包
+def pack_thrust(reverse_thrust_pct, ballast_pct, pitch_deg):
+    """潜艇快车道 payload -> 4 字节（本仓自定义语义，量产前须登记 DBC）。
+
+    [0]     reverse_thrust_pct uint8  0..100
+    [1]     ballast_pct        uint8  0..100
+    [2:4]   pitch_deg          int16  ×10 定点（-200..200 → -20.0°..20.0°）
+
+    钳制而非报错：执行器量超范围时按包络截断（内核已裁决过，线层不再改判）。
+    """
+    rt = int(round(max(0.0, min(100.0, float(reverse_thrust_pct)))))
+    bl = int(round(max(0.0, min(100.0, float(ballast_pct)))))
+    pt = int(round(max(-20.0, min(20.0, float(pitch_deg))) * 10))
+    return struct.pack("<BBh", rt, bl, pt)
+
+
+def unpack_thrust(payload):
+    """4 字节 -> 执行量字典；长度不符一律拒绝（不许静默补零）。"""
+    payload = bytes(payload)
+    if len(payload) != 4:
+        raise ValueError("THR1 潜艇 payload 长度应为 4 字节，实际 %d" % len(payload))
+    rt, bl, pt = struct.unpack("<BBh", payload)
+    if rt > 100 or bl > 100:
+        raise ValueError("THR2 uint8 执行量超包络（rt=%d bl=%d）" % (rt, bl))
+    return {"reverse_thrust_pct": rt, "ballast_pct": bl,
+            "pitch_deg": round(pt / 10.0, 1)}
+
+
+# -------------------------------------------  轮式（含摩托）制动执行量打包
+def pack_brake(brake_pct, steer_deg=0.0):
+    """轮式 CAN payload -> 3 字节。
+
+    [0]     brake_pct uint8 0..100
+    [1:3]   steer_deg int16 LE ×10 定点（有符号：左转负/右转正，本仓约定）
+    """
+    bp = int(round(max(0.0, min(100.0, float(brake_pct)))))
+    sd = int(round(max(-45.0, min(45.0, float(steer_deg))) * 10))
+    return struct.pack("<Bh", bp, sd)
+
+
+def unpack_brake(payload):
+    payload = bytes(payload)
+    if len(payload) != 3:
+        raise ValueError("BRK1 轮式 payload 长度应为 3 字节，实际 %d" % len(payload))
+    bp, sd = struct.unpack("<Bh", payload)
+    if bp > 100:
+        raise ValueError("BRK2 brake_pct 超包络（%d）" % bp)
+    if not (-450 <= sd <= 450):
+        raise ValueError("BRK3 steer_deg 定点值超范围（%d）" % sd)
+    return {"brake_pct": bp, "steer_deg": round(sd / 10.0, 1)}

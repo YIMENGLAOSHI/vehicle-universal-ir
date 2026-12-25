@@ -22,15 +22,26 @@ class ArbiterError(Exception):
     """指令越权/越界/出处不明，拒绝下发。"""
 
 
+def effective_action(verdict, profile, lane="fast_override", evade=False):
+    """该指令最终执行的动作级（stop→evade 的唯一判定处）。
+
+    与 build_command 共用同一个函数：管道/回执想显示"到底做了什么"时，
+    不许再抄一遍规则（抄一遍就会漂）。
+    """
+    action = verdict["required_action_class"]
+    if (action == "stop" and lane != "slow_advice" and evade
+            and verdict["severity"] == "collision_imminent"):
+        return "evade"
+    return action
+
+
 def build_command(verdict, profile, lane="fast_override",
                   advisory_text=None, evade=False):
     """verdict(+profile) -> ActuationCommand。执行字段由输出适配器按底盘填。"""
     chassis = verdict["chassis_type"]
     fields = set(profile["actuators"]["fields"])
 
-    action = verdict["required_action_class"]
-    if action == "stop" and evade and verdict["severity"] == "collision_imminent":
-        action = "evade"                       # 仲裁器显式升级，非内核猜测
+    action = effective_action(verdict, profile, lane=lane, evade=evade)
 
     # 慢车道：只出建议文本，永不携带执行字段（SLOW1 的构造侧保证）
     if lane == "slow_advice":

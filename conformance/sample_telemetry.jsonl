@@ -1,0 +1,8 @@
+{"profile": "car", "raw": {"speed_kmh": 72, "distance_m": 30, "closing_speed_mps": 0, "friction_mu": 0.85}}
+{"profile": "car", "raw": {"speed_kmh": 72, "distance_m": 100, "closing_speed_mps": 0, "friction_mu": 0.30}}
+{"profile": "truck", "raw": {"speed_kmh": 90, "distance_m": 80, "closing_speed_mps": 0, "friction_mu": 0.70}}
+{"profile": "drone", "raw": {"speed_mps": 12, "distance_m": 9, "closing_speed_mps": 4, "altitude_m": 40}}
+{"profile": "fixed_wing", "raw": {"speed_mps": 55, "distance_m": 900, "closing_speed_mps": 30, "airborne": true, "altitude_m": 300}}
+{"profile": "submarine", "raw": {"speed_mps": 5, "distance_m": 40, "closing_speed_mps": 2, "depth_m": 60}}
+{"profile": "car", "raw": {"speed_kmh": 60, "distance_m": 200, "closing_speed_mps": 0, "friction_mu": 0.9, "timestamp_ms": 1000}, "now_ms": 9000}
+{"profile": "hovercraft", "raw": {"speed_mps": 8, "distance_m": 50}}

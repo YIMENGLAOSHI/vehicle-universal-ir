@@ -58,6 +58,10 @@ jobs:
       - name: 内核与仲裁测试（确定性/延迟/三底盘场景/仲裁四拒/内核三拒）
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
 
+      # 实时输入管道：五类底盘端到端 + 线格式往返 + 6 条必须被拒的负向对照
+      - name: 实时输入演示管道自检
+        run: python3 tools/live_demo.py --selftest
+
       - name: Lean 回执校验（完整性/禁词/编译事实/阴性对照）
         run: python3 tools/verify_lean.py
 

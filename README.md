@@ -7,6 +7,56 @@
 状态：**SIMULATION_ONLY（全仓 simulation-only）**。这是契约与架构的 v0.1 立项仓，
 不是任何可以装上车/装上机的控制系统；本仓不涉及真实车辆控制、不做安全认证声称。
 
+## 一分钟看到效果：实时数据进 → 裁决出（投资人/评审入口）
+
+不用读代码，把你手上那类交通工具的实时读数丢进去，立刻得到判定、指令和一段人话解释：
+
+```bash
+# 单条：轿车 72 km/h，前方 30 m 静止障碍，路面 μ=0.85
+python tools/live_demo.py --json '{"profile":"car","raw":{"speed_kmh":72,"distance_m":30,"friction_mu":0.85}}'
+
+# 自带样例（8 条，含 2 条应当被拒的）：轮/雨/货车/旋翼/固定翼/潜艇 + 过龄快照 + 未知底盘
+python tools/live_demo.py --input conformance/sample_telemetry.jsonl
+
+# 流式：设备吐多少接多少（每行一条 JSON），Ctrl-C 结束
+python tools/live_demo.py --input -
+
+# 逼近演示：目标从 120 m 连续逼近到 0，看严重度在什么物理量处抬升
+python tools/live_demo.py --feed 6 --hz 10
+
+# 自检：五类底盘端到端 + 6 条必须被拒的负向对照（CI 同款）
+python tools/live_demo.py --selftest
+```
+
+真实输出（本机跑出来的，非示意）：
+
+```
+[car · ground_wheel] COLLISION_IMMINENT
+      车速 20.0 m/s（72 km/h），路面附着系数 μ=0.85。要停住需要 34.6 m（含反应 6.0 m），
+      而目标只在 30.0 m 处 → 余量 -4.6 m → 判定 collision_imminent：按当前物理量已停不住，立即全力制动。
+      生效动作 stop ｜ 指令 {"brake_pct": 100} ｜ 线格式 can-fd ｜ 往返校验 True
+      裁决 urn:vehicle-ir:verdict:... ｜ no_llm=True ｜ 纪律 白名单+包络+车道+出处 全过
+```
+
+同一条命令换参数就能看见**跨底盘差异**，这正是立项主张的证据：
+
+| 输入 | 刹停距离 | 判定 | 下发执行量 |
+|---|---|---|---|
+| 轿车 72km/h μ=0.85 | 34.6 m | collision_imminent | `brake_pct=100` |
+| 同车 μ=0.30（雨天） | 74.0 m | watch（a 钳到 μ·g=2.94，**不拒裁**） | `brake_pct=40.0` |
+| 12t 货车 90km/h | 75.0 m | critical | `brake_pct=100` |
+| 四旋翼 12m/s | 25.2 m | collision_imminent | `pitch_deg=-25, climb_rate_mps=5` |
+| 固定翼 55m/s（空中） | **1041.3 m** | collision_imminent（飞机不能"急停"） | `throttle_pct=0, climb_rate_mps=8` |
+| 潜艇 5m/s 深度 60m | 29.0 m | watch | `reverse_thrust_pct=100` |
+
+三点投资叙事在这条管道上是可验证的，不是 PPT：
+
+1. **一套内核服务多类载具**：同一份 `physics.py`，换档案与适配器即换底盘，
+   固定翼算出 1041 m 而不是假装能刹停——**通用性没有以牺牲真实性为代价**。
+2. **大模型不进控制链**：每条输出都带 `no_llm=True` 与确定性内核出处，
+   仲裁器对慢车道强制执行 `payload` 必须为空（SLOW1，负向对照已拦）。
+3. **延迟可量化**：单条裁决为微秒级纯算术，无网络、无 token 消耗。
+
 ## 架构（与 score-universal-ir 同构的解耦）
 
 ```
@@ -41,8 +91,10 @@ PhysicsVerdict（通用：severity / required_action_class，与底盘种类无�
 
 ```bash
 python tools/vehicle_check.py selftest        # 18/18 黄金向量（8 正 10 负）
-python -m unittest discover -s tests -p "test_*.py"   # 11 项内核/仲裁测试
+python tools/live_demo.py --selftest          # 18/18 实时管道场景（含 6 条负向对照）
+python -m unittest discover -s tests -p "test_*.py"   # 63 项：内核/仲裁/线格式/管道/语义反哺
 python demo_fastslow.py                       # 立项场景端到端演示
+python tools/gen_roundtrip_vectors.py         # 重新生成 24 条线格式往返向量（轮8/桨8/潜4/固4）
 ```
 
 ## 黄金向量覆盖的越界注入（每条负例断言规则标签）
@@ -111,3 +163,13 @@ python demo_semantic.py               # 修正前后裁决对照（纯 stdlib）
   属于硬件域，本仓不假装具备。
 - 大模型在慢车道的具体实现（哪个模型、提示词、延迟预算）不在本仓——本仓只约束它
   **能说什么、不能碰什么**。
+- **decel 一档的绝对强度各底盘不一致**（本轮核验时发现并如实记录）：轮式 `decel` 给
+  `brake_pct=40`（四成制动力），潜艇 `decel` 给 `reverse_thrust_pct=100`（满倒车）。
+  这是水介质 a_max 只有 0.5 m/s² 所致——满倒车也才 0.5；但"同一动作级对应不同执行比例"
+  属于**待登记的设计决定**，v0.2 应改为按 `a_target/a_max` 归一，否则跨底盘不可比。
+- 线格式执行量按包络**截断**而非报错（`pack_*` 系列）：内核已裁决过，线层不再改判；
+  但解包侧对长度不符、uint8 超包络一律拒绝（THR1/THR2/BRK1/BRK2/BRK3），不静默补零。
+- schema 变更纪律：本轮给 `sensor_frame.v0.1` **新增可选字段 `depth_m`**（additive，
+  既有合法实例仍合法）。原因是旧实现把潜艇深度以负值塞进 `altitude_m`，
+  与 schema 的 `altitude_m minimum: 0` 冲突——该违规由新增的管道 schema 校验抓出并已修正。
+  放宽既有约束（如允许 altitude_m 为负）不被采用：那会同时削弱航空侧的保证。
