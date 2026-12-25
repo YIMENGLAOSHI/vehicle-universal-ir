@@ -95,6 +95,13 @@ jobs:
           TWINE_USERNAME: __token__
           TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
         run: |
+          # twine 6.x 只要检测到 Actions 的 OIDC 环境变量，就优先尝试可信发布，
+          # 并忽略我们显式提供的 token 凭据（run#4 的报错即
+          # `invalid-publisher`: valid token, but no corresponding publisher）。
+          # 本步走 API token 路线，故显式屏蔽 OIDC 请求参数，强制用户名/密码认证。
+          unset ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_ID_TOKEN_REQUEST_TOKEN
+          python3 -c "import twine, os; print('twine', twine.__version__,
+                      'cred set =', bool(os.environ.get('TWINE_USERNAME') and os.environ.get('TWINE_PASSWORD')))"
           python3 -m twine upload --repository pypi --non-interactive --disable-progress-bar dist/*
 
       - name: 发布（OIDC 可信发布，无 token）
