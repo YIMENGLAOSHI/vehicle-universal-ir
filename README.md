@@ -92,6 +92,7 @@ PhysicsVerdict（通用：severity / required_action_class，与底盘种类无�
 ## 运行
 
 ```bash
+python tools/ci_mirror.py                      # 一条命令跑完 CI 全部 12 道关卡（白名单与 CI 同源解析）
 python tools/vehicle_check.py selftest        # 18/18 黄金向量（8 正 10 负）
 python tools/live_demo.py --selftest          # 18/18 实时管道场景（含 6 条负向对照）
 python -m unittest discover -s tests -p "test_*.py"   # 63 项：内核/仲裁/线格式/管道/语义反哺
