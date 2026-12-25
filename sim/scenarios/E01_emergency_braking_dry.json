@@ -1,0 +1,16 @@
+{
+  "scenario_id": "E01_emergency_braking_dry",
+  "schema_version": "0.1",
+  "simulator": {"name": "CARLA", "version": "PIN_EXACT_VERSION_BEFORE_RUN"},
+  "seed": 20261225,
+  "map": "Town04",
+  "weather": {"preset": "ClearNoon"},
+  "ego_vehicle": {"blueprint": "vehicle.tesla.model3", "initial_speed_mps": 20.0},
+  "road_surface": {"friction_mu": 0.85, "status": "SIMULATOR_PARAMETER_NOT_MEASURED_ROAD_FRICTION"},
+  "actors": [{"id": "lead_static_obstacle", "type": "static.prop.streetbarrier", "distance_m": 35.0}],
+  "sensors": [{"type": "rgb_camera", "frame_id": "camera_front"}, {"type": "lidar", "frame_id": "lidar_top"}, {"type": "radar", "frame_id": "radar_front"}],
+  "fault_injection": [],
+  "metrics": ["minimum_clearance_m", "collision", "braking_distance_m", "peak_deceleration_mps2", "command_to_feedback_latency_ms"],
+  "evidence": {"save_raw_sensor_data": true, "save_actor_trajectory": true, "save_run_config": true},
+  "safety_notice": "SIMULATION_ONLY; never connect this scenario to a real vehicle actuator."
+}
