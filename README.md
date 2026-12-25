@@ -93,7 +93,7 @@ PhysicsVerdict（通用：severity / required_action_class，与底盘种类无�
 ## 运行
 
 ```bash
-python tools/ci_mirror.py                      # 一条命令跑完 CI 门禁（16 项检查；卫生 4 门在 CI 中合为一步）
+python tools/ci_mirror.py                      # 一条命令跑完 CI 门禁（17 项检查；卫生 5 门在 CI 中合为两步）
 python tools/vehicle_check.py selftest        # 18/18 黄金向量（8 正 10 负）
 python tools/live_demo.py --selftest          # 21/21 项自检（20 条场景含 7 条负向对照 + 1 项复算确定性）
 python -m unittest discover -s tests -p "test_*.py"   # 131 项：内核/仲裁/线格式/管道/语义反哺/时龄/档位/塔吊/铁路/动力学/观测门禁

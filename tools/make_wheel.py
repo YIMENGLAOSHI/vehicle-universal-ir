@@ -21,7 +21,23 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAME = "vehicle_ir"
-VERSION = "0.1.0"
+
+
+def _version():
+    """版本单一来源：kernel/__init__.py 的 __version__。
+
+    原先 4 处各写一遍（含本文件），改版本必漏一处——正是文档 §3.3
+    要求"三端版本一致"要防的漂移。取不到就直接失败，绝不回退到某个默认值。
+    """
+    import re
+    txt = open(os.path.join(ROOT, "kernel", "__init__.py"), encoding="utf-8").read()
+    m = re.search(r'^__version__ = "([^"]+)"', txt, re.M)
+    if not m:
+        raise SystemExit("无法从 kernel/__init__.py 取到 __version__")
+    return m.group(1)
+
+
+VERSION = _version()
 TAG = "py3-none-any"
 
 FILES_SRC = [                                    # (源目录, 包内前缀)

@@ -19,7 +19,19 @@ import tarfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 NAME = "vehicle_ir"
-VERSION = "0.1.0"
+
+
+def _version():
+    """版本单一来源：kernel/__init__.py（与 make_wheel 一致，不再各写一份）。"""
+    import re
+    txt = open(os.path.join(ROOT, "kernel", "__init__.py"), encoding="utf-8").read()
+    m = re.search(r'^__version__ = "([^"]+)"', txt, re.M)
+    if not m:
+        raise SystemExit("无法从 kernel/__init__.py 取到 __version__")
+    return m.group(1)
+
+
+VERSION = _version()
 
 INCLUDE_DIRS = ["kernel"]
 INCLUDE_FILES = ["pyproject.toml", "README.md", "LICENSE",

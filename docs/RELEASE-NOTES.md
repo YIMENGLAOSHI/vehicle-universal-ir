@@ -5,6 +5,38 @@
 
 ---
 
+## 0.2.0 · 2026-12-25
+
+**行为变更（相对 0.1.0，务必读）**
+
+- **快照时龄进物理量**：`reaction = v·(t_react + age)`。0.1.0 只把时龄当闸门（AGE1 拒/放），
+  预算内的 149 ms 旧帧按零误差计——120 km/h 下即 5.0 m 未建模误差，系统性高估安全余量。
+  同时新增 **AGE2**（时间戳超前＝时钟不同步 → 拒裁）；verdict 增
+  `snapshot_age_ms` / `age_distance_m` / `reaction_time_used_s`。
+- **档位归一**：`arbiter.TIER_A_FRAC`（decel=0.4 / evade=0.6 / stop=1.0）+ 指令字段
+  `a_target_frac`。**潜艇 decel 从满倒车 100% 改为 40%**——同名档位必须同义。
+- **PR #1 评审修正（合并前发现并修）**：
+  · 3-DOF 模型原先只钳横向、纵向需求透传，`demanded |Fx| > μ·Fz` 时合力越过摩擦圆且无标记；
+    改为两步钳制，`|F| ≤ μ·Fz` 恒成立并输出 `fx_saturated_*` / `fx_*_demanded_n`。
+  · 观测门禁原先不查 `state` / `uncertainty`，"known + 零协方差"（谎报完全精确）可直通；
+    现补 OBS1..OBS8 标签，拒未知/空/零/负协方差。
+
+**新增能力**
+
+- 塔吊防摇机理内核 `kernel/crane.py`（闭式摆周期 + ZV 输入整形，naive/shaped 双轨余量）。
+- 铁路文献参数接入：`kernel/data/rail_line_params.json`（逐项出处）+ `--params` 重跑同一套判定。
+- 卫生门禁：`tools/metrics_gate.py`（README 声称 == 实测）、`tools/version_consistency.py`
+  （版本单源与三端一致）；ci_mirror 补行尾取证 / workflow 模板体检 / Schema 契约红线。
+- 版本单源化：`make_wheel.py` / `make_sdist.py` 从 `kernel/__init__.py` 读版本
+  （此前 4 处各写一份，必漏）。
+
+**发布与选择建议**：PyPI `vehicle-ir==0.2.0`、GitHub Release `v0.2.0`、GHCR 同 commit。
+0.1.0 不撤回（可能已有人安装），但**新集成请用 0.2.0**——0.1.0 的时龄语义偏乐观。
+
+**安全声明（不变）**：`SIMULATION_ONLY`；无 ISO 26262 / SOTIF / ISO 21434 论证；
+`rail` / `crane` 为 `FIXTURE_ONLY`，仅用于仿真契约验证与算法原型；
+严禁用于实车制动、转向或硬件急停。
+
 ## 0.1.0 · 2026-12-25
 
 ### 新增能力

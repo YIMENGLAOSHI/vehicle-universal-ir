@@ -180,6 +180,7 @@ def main():
              ("单测", ["-m", "unittest", "discover", "-s", "tests", "-p", "test_*.py"], None),
              ("演示管道自检", ["tools/live_demo.py", "--selftest"], None),
              ("README 指标对账", ["tools/metrics_gate.py"], None),
+             ("版本单源一致", ["tools/version_consistency.py"], None),
              ("wheel 构建一致性", ["tools/make_wheel.py", "--outdir", "dist"], None),
              ("wheel --check", ["tools/make_wheel.py", "--outdir", "dist", "--check"], None),
              ("sdist 构建一致性", ["tools/make_sdist.py", "--outdir", "dist"], None),

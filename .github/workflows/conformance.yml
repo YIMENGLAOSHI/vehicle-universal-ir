@@ -26,7 +26,8 @@ jobs:
           std = {"argparse", "json", "os", "re", "sys", "__future__",
                  "random", "hashlib", "time", "unittest",
                  "struct", "shutil", "subprocess", "pathlib", "copy",
-                 "base64", "zipfile", "math", "io", "tarfile", "ast", "glob"}
+                 "base64", "zipfile", "math", "io", "tarfile", "ast", "glob",
+                 "urllib"}
           bad = []
           roots = [pathlib.Path(r) for r in ("kernel", "tools", "tests")]
           # 跨目录导入（tests -> kernel）同属本仓代码：豁免集必须全局计算
@@ -69,9 +70,13 @@ jobs:
               if not ok:
                   fails.append(name)
           rc = subprocess.run([sys.executable, "tools/metrics_gate.py"]).returncode
-          print("%-4s README 指标对账" % ("OK" if rc == 0 else "FAIL"))
           if rc:
               fails.append("指标对账")
+          rc2 = subprocess.run([sys.executable, "tools/version_consistency.py"]).returncode
+          print("%-4s 版本单源一致" % ("OK" if rc2 == 0 else "FAIL"))
+          print("%-4s README 指标对账" % ("OK" if rc == 0 else "FAIL"))
+          if rc2:
+              fails.append("版本一致")
           sys.exit(1 if fails else 0)
           PY
 
