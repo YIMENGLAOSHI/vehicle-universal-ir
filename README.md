@@ -97,6 +97,9 @@ python tools/live_demo.py --selftest          # 18/18 实时管道场景（含 6
 python -m unittest discover -s tests -p "test_*.py"   # 63 项：内核/仲裁/线格式/管道/语义反哺
 python demo_fastslow.py                       # 立项场景端到端演示
 python tools/gen_roundtrip_vectors.py         # 重新生成 24 条线格式往返向量（轮8/桨8/潜4/固4）
+python training/train_rail_mu.py              # 铁路 μ 闭环重训（A/B/C + 两条对照）
+python training/train_rail_mu.py --check      # 已提交工件与指标可复算
+python tools/make_wheel.py && python tools/make_wheel.py --check   # 打包与构建一致性
 ```
 
 ## 黄金向量覆盖的越界注入（每条负例断言规则标签）
@@ -143,6 +146,71 @@ python tools/gen_roundtrip_vectors.py         # 重新生成 24 条线格式往�
 python training/train_semantic.py     # 训练+蒸馏（需 sklearn，仅离线）
 python demo_semantic.py               # 修正前后裁决对照（纯 stdlib）
 ```
+
+## 安装与封装
+
+零运行时依赖（内核是纯算术）。两条安装路径都验证过，且**在仓库外**冒烟：
+
+```bash
+# A) 用随包的标准库构建器（离线/内网可用，不需要 PyPI 或 setuptools）
+python tools/make_wheel.py                     # → dist/vehicle_ir-0.1.0-py3-none-any.whl
+pip install --no-index --no-deps dist/vehicle_ir-0.1.0-py3-none-any.whl
+
+# B) 常规构建
+pip install .
+```
+
+装好后导入名是 `vehicleir`（不叫 `kernel`——太通用、易与他人冲突）：
+
+```python
+>>> import vehicleir, json
+>>> vehicleir.__version__
+'0.1.0'
+>>> r = vehicleir.decide('fixed_wing', {"speed_mps": 55, "distance_m": 900,
+...                                     "closing_speed_mps": 30, "airborne": True})
+>>> r['verdict']['severity'], r['command']['payload']
+('collision_imminent', {'throttle_pct': 0, 'climb_rate_mps': 8})
+>>> print(r['wire']['frame_hex'])          # 线上字节，已逐字节往返校验
+```
+
+命令行入口 `vehicle-live`（与仓库内 `python tools/live_demo.py` 是同一个 `main()`）：
+
+```bash
+vehicle-live --version
+vehicle-live --selftest                       # 场景随包分发，装到哪都能跑
+vehicle-live --json '{"profile":"truck","raw":{"speed_kmh":90,"distance_m":80,"friction_mu":0.7}}'
+```
+
+容器交付（两阶段构建：先造 wheel 再 `--no-index` 安装，内网可构建）：
+
+```bash
+docker build -t vehicle-ir:0.1.0 .
+docker run --rm vehicle-ir:0.1.0 --selftest
+echo '{"profile":"car","raw":{"speed_kmh":72,"distance_m":30,"friction_mu":0.85}}' \
+  | docker run --rm -i vehicle-ir:0.1.0 --input -
+```
+
+CI 里的「打包与安装冒烟」步骤会真实安装到临时目录并**切到仓库外**执行，
+防的就是"仓库里能跑、装上就崩"。契约变更登记见
+[`docs/RELEASE-NOTES.md`](docs/RELEASE-NOTES.md)。
+
+## 首个行业闭环：铁路重载（机理层已通，线路数据待接）
+
+`kernel/rail.py` 用 Polach 形式粘着模型 + 制动波传播延迟搭出铁路形态；
+`training/train_rail_mu.py` 走"观测 μ 偏乐观 → 分桶蒸馏修正 → 桥侧 ±0.25 钳制 +
+`a ≤ μ·g` 兜底"的闭环。**留出集按整条线路切分**（12 条留 4 条）：
+
+| 方案 | 刹停距离 MAE | 危险侧误差（低估 >5%） |
+|---|---|---|
+| A 不修正 | 24.16 m | 32.1% |
+| B 全局单因子线性修正 | 12.59 m | 31.8% |
+| **C 分桶蒸馏表** | **7.45 m** | **10.7%** |
+| D 打乱桶对应（对照） | 10.12 m | 16.6% |
+| E 修正方向取反（对照） | 24.81 m | 32.1% |
+
+C 同时优于 A 与 B；打乱对应关系变差（分桶有价值）；方向取反比不修还差（方向可信）。
+**但这仍是文献形式仿真器上的机理验证（工件自带 `FIXTURE_ONLY` 声明），
+不是线路实测**——真实的粘着/波速参数须按 `docs/INDUSTRY-SELECTION.md` §5 替换后重跑。
 
 ## 与两份立项文档的关系
 

@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vehicle-ir"
+version = "0.1.0"
+description = "通用载具中间表示与快慢双车道执行框架（契约 + 确定性裁决内核 + 实时输入演示管道）"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+keywords = ["vehicle", "intermediate-representation", "deterministic-kernel", "safety"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Intended Audience :: Developers",
+  "Topic :: Scientific/Engineering :: Physics",
+]
+# 运行时零第三方依赖：内核是纯算术，这条不许被"顺手加个 requests"破坏
+dependencies = []
+
+[project.scripts]
+vehicle-live = "vehicleir.cli:main"
+
+# 说明：仓库目录 kernel/ 在安装时映射为顶层包 vehicleir/（避免 kernel 这种
+# 过于通用、易冲突的顶层名）。tools/ 与 tests/ **不打包**：它们依赖仓库目录
+# 结构（schemas/、conformance/、lean/），装进 site-packages 只会是坏表面。
+
+[tool.setuptools]
+packages = ["vehicleir"]
+include-package-data = true
+
+[tool.setuptools.package-dir]
+vehicleir = "kernel"
+
+[tool.setuptools.package-data]
+vehicleir = ["data/*.jsonl"]

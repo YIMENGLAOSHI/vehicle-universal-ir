@@ -5,3 +5,9 @@
 .vercel/
 .vscode/
 .DS_Store
+# 构建产物不入库（wheel 由 tools/make_wheel.py 随时可复现）
+dist/
+build/
+*.egg-info/
+# 测试留下的篡改样本
+*.tamper.json
