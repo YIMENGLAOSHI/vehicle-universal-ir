@@ -1,0 +1,58 @@
+{
+  "contract": "vehicle-universal-ir/contract-card",
+  "publisher": "YIMENGLAOSHI/vehicle-universal-ir",
+  "schema_dialect": "draft2020-12",
+  "version": "0.2.0",
+  "coupling_policy": "跨仓只允许引用 schemas 的 name/version/file_sha256 与 receipts 的 self_sha256；不得引用本仓内部模块路径",
+  "schemas": {
+    "actuation_command": {
+      "file": "actuation_command.v0.1.schema.json",
+      "version": "0.1",
+      "file_sha256": "ce1d42e00f0fb01a7d545594d4d88148371ec7219dc149c32177e2c3ea1ee910",
+      "additionalProperties": false,
+      "required_count": 5
+    },
+    "observation-v0.3.schema.json": {
+      "file": "observation-v0.3.schema.json",
+      "version": "?",
+      "file_sha256": "3828d822ff461a8523e9b65bbe2b4e4a2473bdff8a97e01e1bab42ee320e738b",
+      "additionalProperties": false,
+      "required_count": 10
+    },
+    "physics_verdict": {
+      "file": "physics_verdict.v0.1.schema.json",
+      "version": "0.1",
+      "file_sha256": "2023076354c51bcc43587592d838d7d7325ecaa277451b4f7c7fca37423b220b",
+      "additionalProperties": false,
+      "required_count": 12
+    },
+    "sensor_frame": {
+      "file": "sensor_frame.v0.1.schema.json",
+      "version": "0.1",
+      "file_sha256": "dd1864fe1f7f4925c54ec6b6d818d8f5b27b6cdf6c112a570c473b90a80dd610",
+      "additionalProperties": false,
+      "required_count": 7
+    },
+    "vehicle_profile": {
+      "file": "vehicle_profile.v0.1.schema.json",
+      "version": "0.1",
+      "file_sha256": "94f8ed04e070d2927bfddcc67eb9848294d2179a0237d6cc30778f57f5ae2929",
+      "additionalProperties": false,
+      "required_count": 8
+    }
+  },
+  "receipts": {
+    "estop_receipt.json": {
+      "points_at": "lean/EStop.lean",
+      "declared_file_sha256": "057571512cfeef4c620985b49cca2fda2d4c03e4f76ae7be49dfe2f8cc9b58a2",
+      "axioms": [
+        "propext",
+        "Classical.choice"
+      ],
+      "axioms_class": "AXIOM-DEPENDENT（PKI-2：propext+Classical.choice，非空公理集档，如实标注）",
+      "compile_output_recorded": true,
+      "target_exists": true,
+      "file_sha256_matches": true
+    }
+  }
+}

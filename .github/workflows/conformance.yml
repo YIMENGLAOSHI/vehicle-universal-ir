@@ -155,6 +155,9 @@ jobs:
       - name: 地面车回放可复算（3-DOF plant vs 内核误差回归）
         run: python3 tools/replay_ground_wheel.py --check
 
+      - name: 跨仓契约卡与收据哈希对齐
+        run: python3 tools/contract_align.py
+
       - name: Lean 回执校验（完整性/禁词/编译事实/阴性对照）
         run: python3 tools/verify_lean.py
 
