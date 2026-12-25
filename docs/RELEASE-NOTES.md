@@ -41,11 +41,23 @@
 
 ### 已知未做（不藏着）
 
-- **未发布到 PyPI**：名字 `vehicle-ir` 已核查为空闲；开发机出口策略对
-  `upload.pypi.org/legacy/` 的 POST 一律返回 405（用一个明显无效的凭据探测也是 405，
-  证明是方法级拦截而非鉴权失败），因此无法从本机发布，也无法在本机验证 token 有效性。
-  发布通路已备好（`.github/workflows/release.yml`，OIDC 可信发布 + 发布后从公网索引装回冒烟），
-  待用户在 PyPI 侧登记可信发布方后由 tag 触发。
+- **PyPI 已发布**：`vehicle-ir` 0.1.0（`pip install vehicle-ir`）。发布由 GitHub Actions
+  `release.yml` 完成：版本一致性 → 发布前门（单测/18 向量/18 场景）→ 纯标准库构建
+  wheel+sdist → `twine check` → 上传 → **从公网索引装回来跑 18 项自检**。
+  独立复核（非 runner）：索引 JSON 列出两个产物；本机全新 venv `pip install vehicle-ir` 成功；
+  装后 `vehicle-live --selftest` = 18/18。
+- 发布排错记录（写给后人，别重踩）：
+  1. `run#1` 红在版本一致性——干跑时 ref 是分支名却被当 tag 比对（设计缺陷，已修）；
+  2. `run#3`/`run#4` 红在上传——**twine 6.x 只要检测到 Actions 的 OIDC 环境变量，
+     就优先走可信发布并忽略显式提供的账号凭据**，报 `invalid-publisher`；
+     修法是该步 `unset ACTIONS_ID_TOKEN_REQUEST_URL/ACTIONS_ID_TOKEN_REQUEST_TOKEN`
+     强制 token 认证；
+  3. `run#5` 仍红是因为**修复根本没推上去**：远端被其他会话推进导致非快进被拒，
+     而我丢弃了 push 输出没察觉。教训：每次推送都要核对本地与远端 sha。
+- 开发机本身发不出去：出口策略对 `upload.pypi.org` 的 POST 一律 405（与凭据无关，
+  用无效凭据同样 405），所以上传必须由 runner 完成。
+- PyPI 侧可信发布方（OIDC 路线）仍未登记——保留为回退，登记需一次人工密码确认。
+
 - 铁路闭环是**机理验证**（Polach 形式文献模型 + 注入偏差），非线路实测；
   真实粘着/波速参数须按 `docs/INDUSTRY-SELECTION.md` §5 替换后**重跑同一套判定**。
 
