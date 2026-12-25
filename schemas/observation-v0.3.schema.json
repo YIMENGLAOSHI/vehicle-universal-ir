@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/YIMENGLAOSHI/vehicle-universal-ir/schemas/observation-v0.3.schema.json",
+  "title": "VehicleObservation v0.3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "message_type", "timestamp_ns", "clock_domain", "frame_id", "sequence", "source_id", "state", "uncertainty", "health"],
+  "properties": {
+    "schema_version": {"const": "0.3"},
+    "message_type": {"const": "vehicle_observation"},
+    "timestamp_ns": {"type": "integer", "minimum": 0},
+    "clock_domain": {"type": "string", "minLength": 1},
+    "frame_id": {"type": "string", "minLength": 1},
+    "sequence": {"type": "integer", "minimum": 0},
+    "source_id": {"type": "string", "minLength": 1},
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x_m", "y_m", "vx_mps", "vy_mps", "yaw_rad", "yaw_rate_radps"],
+      "properties": {
+        "x_m": {"type": "number"}, "y_m": {"type": "number"},
+        "vx_mps": {"type": "number"}, "vy_mps": {"type": "number"},
+        "yaw_rad": {"type": "number"}, "yaw_rate_radps": {"type": "number"}
+      }
+    },
+    "uncertainty": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {"enum": ["known", "unknown"]},
+        "covariance": {"type": ["array", "null"], "items": {"type": "number"}},
+        "description": {"type": "string"}
+      }
+    },
+    "health": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {"enum": ["ok", "degraded", "failed", "unknown"]},
+        "diagnostics": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  }
+}
