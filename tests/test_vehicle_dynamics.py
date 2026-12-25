@@ -23,10 +23,28 @@ class TestSingleTrack(unittest.TestCase):
         self.assertGreater(brake["normal_load_front_n"],coast["normal_load_front_n"])
         self.assertLess(brake["normal_load_rear_n"],coast["normal_load_rear_n"])
     def test_friction_circle(self):
-        o=single_track_derivatives(P,S,dict(C,steering_rad=0.35,fx_front_n=-12000))
-        f=o["tire_force_front_n"]
-        self.assertLessEqual(math.hypot(f["longitudinal"],f["lateral"]),
-                             P["friction_mu"]*o["normal_load_front_n"]+1e-6)
+        """合力必须落在摩擦圆内，且被钳掉的纵向需求必须留痕。
+
+        原测试只断言圆约束；当时实现只钳横向、纵向透传，
+        demanded |Fx|=12000 N 超过 μ·Fz≈9506 N 却无任何标记——
+        断言失败之外，还暴露了"不可实现的力被静默接受"的建模漏洞。
+        """
+        o = single_track_derivatives(P, S, dict(C, steering_rad=0.35, fx_front_n=-12000))
+        f = o["tire_force_front_n"]
+        cap = P["friction_mu"] * o["normal_load_front_n"]
+        self.assertLessEqual(math.hypot(f["longitudinal"], f["lateral"]), cap + 1e-6)
+        self.assertTrue(o["fx_saturated_front"],
+                        "demanded=%s cap=%.1f applied=%s" % (
+                            o["fx_front_demanded_n"], cap, f["longitudinal"]))
+        self.assertAlmostEqual(f["longitudinal"], -cap, places=6)
+        self.assertLessEqual(o["friction_utilization_front"], 1.0 + 1e-9)
+
+    def test_achievable_demand_not_clamped(self):
+        """需求在能力内时不得被改动——防止钳制逻辑顺手削掉正常指令。"""
+        o = single_track_derivatives(P, S, dict(C, steering_rad=0.0, fx_front_n=-2000))
+        self.assertFalse(o["fx_saturated_front"])
+        self.assertAlmostEqual(o["tire_force_front_n"]["longitudinal"], -2000.0, places=6)
+        self.assertGreater(P["friction_mu"] * o["normal_load_front_n"], 2000.0)
     def test_tire_saturation(self):
         o=single_track_derivatives(P,dict(S,vy_mps=8,yaw_rate_radps=0.8),
                                    dict(C,steering_rad=-0.4))

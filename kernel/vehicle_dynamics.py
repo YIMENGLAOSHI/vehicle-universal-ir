@@ -81,9 +81,21 @@ def single_track_derivatives(params, state, control):
     fy_front_linear = -p["cornering_stiffness_front_n_per_rad"] * alpha_front
     fy_rear_linear = -p["cornering_stiffness_rear_n_per_rad"] * alpha_rear
 
-    # Combined-slip friction circle: longitudinal force consumes lateral grip.
-    cap_front = math.sqrt(max(0.0, (mu * fz_front) ** 2 - fx_front ** 2))
-    cap_rear = math.sqrt(max(0.0, (mu * fz_rear) ** 2 - fx_rear ** 2))
+    # Combined-slip friction circle.
+    #
+    # 评审修正：原实现只钳横向（cap = sqrt((mu*Fz)^2 - Fx^2)），纵向需求原样透传。
+    # 于是 demanded |Fx| > mu*Fz（物理上会抱死/打滑）时，合力可以越过摩擦圆，
+    # friction_utilization 能 >1 —— 安全约束层的研究模型不应静默接受不可实现的力。
+    # 改为两步：先把纵向需求钳到 μ·Fz（等效轮胎饱和），横向再用剩余附着力，
+    # 于是 |F| ≤ μ·Fz 恒成立，且饱和被显式标记。
+    fx_front_cap = mu * fz_front
+    fx_rear_cap = mu * fz_rear
+    fx_front_demanded, fx_rear_demanded = fx_front, fx_rear
+    fx_front = _clamp(fx_front, -fx_front_cap, fx_front_cap)
+    fx_rear = _clamp(fx_rear, -fx_rear_cap, fx_rear_cap)
+
+    cap_front = math.sqrt(max(0.0, fx_front_cap ** 2 - fx_front ** 2))
+    cap_rear = math.sqrt(max(0.0, fx_rear_cap ** 2 - fx_rear ** 2))
     fy_front = _clamp(fy_front_linear, -cap_front, cap_front)
     fy_rear = _clamp(fy_rear_linear, -cap_rear, cap_rear)
 
@@ -104,6 +116,11 @@ def single_track_derivatives(params, state, control):
         "tire_force_rear_n": {"longitudinal": fx_rear, "lateral": fy_rear},
         "tire_saturated_front": abs(fy_front - fy_front_linear) > 1e-8,
         "tire_saturated_rear": abs(fy_rear - fy_rear_linear) > 1e-8,
+        # 纵向需求被摩擦圆钳掉的显式证据：不可实现的需求不得静默通过
+        "fx_saturated_front": abs(fx_front - fx_front_demanded) > 1e-8,
+        "fx_saturated_rear": abs(fx_rear - fx_rear_demanded) > 1e-8,
+        "fx_front_demanded_n": fx_front_demanded,
+        "fx_rear_demanded_n": fx_rear_demanded,
         "friction_utilization_front": math.hypot(fx_front, fy_front) / max(mu * fz_front, 1e-9),
         "friction_utilization_rear": math.hypot(fx_rear, fy_rear) / max(mu * fz_rear, 1e-9),
         "model_scope": "SIMULATION_ONLY_SINGLE_TRACK_3DOF",
