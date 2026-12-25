@@ -22,6 +22,19 @@ class ArbiterError(Exception):
     """指令越权/越界/出处不明，拒绝下发。"""
 
 
+# v0.2 档位归一表：动作档以 a_target/a_max 分数定义，跨底盘可比。
+# 此前「decel」在轮式=40% 制动、潜艇=满倒车——同名不同义，正是这表要消除的。
+# 说明：分数→执行量的换算按各底盘执行器的线性近似（pct ≈ a_frac），
+# 非线性执行特性（如水阻力）上真机前按 §HON2 实测重新登记。
+TIER_A_FRAC = {
+    "maintain": 0.0,
+    "decel": 0.4,
+    "evade": 0.6,   # 规避是复合动作（制动+转向），0.6 仅指其制动分量
+    "brake_max": 1.0,
+    "stop": 1.0,
+}
+
+
 def effective_action(verdict, profile, lane="fast_override", evade=False):
     """该指令最终执行的动作级（stop→evade 的唯一判定处）。
 
@@ -50,6 +63,7 @@ def build_command(verdict, profile, lane="fast_override",
             "verdict_ref": verdict["verdict_id"],
             "chassis_type": chassis,
             "lane": lane,
+            "a_target_frac": TIER_A_FRAC.get("maintain", 0.0),
             "payload": {},
             "advisory_text": advisory_text or "前方状况注意，建议减速保持距离",
         }
@@ -60,12 +74,12 @@ def build_command(verdict, profile, lane="fast_override",
         env = profile["actuators"].get("envelope", {})
         brake_max = env.get("brake_pct", {}).get("max", 100)
         if action in ("decel",):
-            payload["brake_pct"] = round(0.4 * brake_max, 1)
+            payload["brake_pct"] = round(TIER_A_FRAC["decel"] * brake_max, 1)
         elif action in ("brake_max", "stop"):
             payload["brake_pct"] = brake_max
         elif action == "evade":
             steer_env = env.get("steer_deg", {})
-            payload["brake_pct"] = round(0.6 * brake_max, 1)
+            payload["brake_pct"] = round(TIER_A_FRAC["evade"] * brake_max, 1)
             payload["steer_deg"] = steer_env.get("max", 0) * (1 if evade else 0)
         # maintain -> 空 payload（保持即无新指令）
     elif chassis == "rotorcraft":
@@ -89,20 +103,26 @@ def build_command(verdict, profile, lane="fast_override",
             payload["climb_rate_mps"] = env.get("climb_rate_mps", {}).get("max", 8.0)
     elif chassis == "marine":
         env = profile["actuators"].get("envelope", {})
-        if action in ("decel", "brake_max", "stop"):
-            payload["reverse_thrust_pct"] = env.get("reverse_thrust_pct", {}).get("max", 100)
+        rt_max = env.get("reverse_thrust_pct", {}).get("max", 100)
+        if action in ("decel",):
+            # v0.2 归一：decel 一档跨底盘同为 0.4·a_max（此前潜艇给满倒车，
+            # 与轮式 40% 不可比——满倒车是 stop 档的事）
+            payload["reverse_thrust_pct"] = round(TIER_A_FRAC["decel"] * rt_max, 1)
+        elif action in ("brake_max", "stop"):
+            payload["reverse_thrust_pct"] = rt_max
         elif action == "evade":
-            payload["reverse_thrust_pct"] = env.get("reverse_thrust_pct", {}).get("max", 100)
+            payload["reverse_thrust_pct"] = rt_max
             payload["ballast_pct"] = env.get("ballast_pct", {}).get("max", 100)
             payload["pitch_deg"] = env.get("pitch_deg", {}).get("max", 20)
 
     allowed = {"command_id", "verdict_ref", "chassis_type", "lane", "payload",
-               "advisory_text"}
+               "advisory_text", "a_target_frac"}
     cmd = {
         "command_id": "urn:vehicle-ir:cmd:" + verdict["verdict_id"].split(":")[-1],
         "verdict_ref": verdict["verdict_id"],
         "chassis_type": chassis,
         "lane": lane,
+        "a_target_frac": TIER_A_FRAC.get(effective_action(verdict, profile, lane, evade), 0.0),
         "payload": payload,
     }
     if advisory_text is not None:

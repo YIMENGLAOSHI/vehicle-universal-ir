@@ -26,6 +26,7 @@
 |---|---|---|---|
 | **新增可选字段 `depth_m`** | `schemas/sensor_frame.v0.1.schema.json` | **向后兼容（additive）** | 旧实现把潜艇深度写成 `altitude_m` 的负值，而 schema 规定 `altitude_m minimum: 0` → marine 帧从来没通过校验。**否决**放宽 `altitude_m ≥ 0`：那会同时削弱航空侧的高度保证。**采纳**独立字段 + `ADP3` 拒绝两者同时给出 |
 | **新增可选字段 `snapshot_age_ms` / `age_distance_m` / `reaction_time_used_s`**；**反应项改为 `v·(t_react + age)`；新增 AGE2（时间戳超前拒裁）** | `kernel/physics.py` + `schemas/physics_verdict.v0.1.schema.json` | verdict 字段 additive；**刹停/余量为行为变更（更保守）** | 此前时龄只当闸门（AGE1）：149 ms 旧帧在 120 km/h 下携带 5.0 m 距离误差却被按零误差计，系统性高估余量。**否决**只收紧默认预算：那是把误差藏小而不承认它。**采纳**折入反应项，旧帧余量必须变差；回归锁 `tests/test_frame_age.py`（拆项即挂：去掉 age 项 5 条失败、去掉 AGE2 守卫 1 条失败）。外部触发：厂商"时延→制动距离"口径换算（见 `docs/EXTERNAL-CALIBRATION.md`，来源为用户转述、未核实） |
+| **档位归一 `TIER_A_FRAC`（decel=0.4/evade=0.6/stop=1.0）**；**指令新增可选字段 `a_target_frac`**；**潜艇 decel 从满倒车 100% 改为 40%** | `kernel/arbiter.py` + `schemas/actuation_command.v0.1.schema.json` + 场景 `submarine-watch` | 字段 additive；**marine decel 为行为变更** | 同名档位不同义：轮式 decel=40% 制动、潜艇=满倒车，跨底盘不可比（README 边界早已登记为"待设计决定"）。**采纳**档位以 a_target/a_max 分数定义、执行量按线性近似换算；非线性执行特性上真机前按 §HON2 实测重登。回归锁 `tests/test_decel_normalization.py`（拆项即挂：改回满倒车挂 2、去掉分数字段挂 4） |
 | `frame_id` 确定性化 | `kernel/pipeline.py`（仅管道层，适配器不变） | 行为变更（收敛） | `verdict_id` 哈希整个 frame，而适配器用 `time.time()` 生成 `frame_id` → 同输入两次跑出不同 ID，回执无法复算。显式提供 `timestamp_ms` 时改用确定性 ID |
 | 线格式字段布局 | `pack_brake` / `pack_thrust` | 新增，未登记 DBC | CAN ID（`0x18FA0001` / `0x18FB0002`）与 MAVLink msgid 8100 均为本仓自定义，**量产前必须登记 DBC / 注册官方消息集**（见 README 边界） |
 

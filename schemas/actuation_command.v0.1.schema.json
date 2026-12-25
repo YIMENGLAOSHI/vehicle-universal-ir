@@ -9,6 +9,12 @@
     "command_id": {"type": "string", "minLength": 3},
     "verdict_ref": {"type": "string", "minLength": 3},
     "chassis_type": {"enum": ["ground_wheel", "rotorcraft", "fixed_wing", "marine", "legged"]},
+    "a_target_frac": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "新增可选字段：该档位的归一制动目标 a_target/a_max。v0.2 起跨底盘同档同分数（decel=0.4/evade=0.6/stop=1.0），执行量由各底盘执行器按线性近似换算；此前潜艇 decel 给满倒车（100%）与轮式 40% 不可比，已按此表归一。"
+    },
     "lane": {
       "enum": ["fast_override", "slow_advice"],
       "description": "fast_override = 快车道（紧急，来自确定性内核，禁止延迟）；slow_advice = 慢车道（LLM 建议，可延迟，禁止含执行字段）。"
