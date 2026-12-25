@@ -149,6 +149,9 @@ jobs:
       - name: 铁路 μ 修正环复算
         run: python3 training/train_rail_mu.py --check
 
+      - name: 实验清单 E01-E08 结构与诚实性校验
+        run: python3 tools/check_experiment_manifests.py
+
       - name: 地面车回放可复算（3-DOF plant vs 内核误差回归）
         run: python3 tools/replay_ground_wheel.py --check
 

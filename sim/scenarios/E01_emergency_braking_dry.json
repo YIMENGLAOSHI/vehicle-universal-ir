@@ -1,16 +1,91 @@
 {
   "scenario_id": "E01_emergency_braking_dry",
-  "schema_version": "0.1",
-  "simulator": {"name": "CARLA", "version": "PIN_EXACT_VERSION_BEFORE_RUN"},
-  "seed": 20261225,
+  "title": "干燥路面紧急制动",
+  "schema_version": "0.2",
+  "run_ready": false,
+  "simulator": {
+    "name": "CARLA",
+    "version": "PIN_EXACT_VERSION_BEFORE_RUN",
+    "pinned": false
+  },
+  "seed": 20261226,
   "map": "Town04",
-  "weather": {"preset": "ClearNoon"},
-  "ego_vehicle": {"blueprint": "vehicle.tesla.model3", "initial_speed_mps": 20.0},
-  "road_surface": {"friction_mu": 0.85, "status": "SIMULATOR_PARAMETER_NOT_MEASURED_ROAD_FRICTION"},
-  "actors": [{"id": "lead_static_obstacle", "type": "static.prop.streetbarrier", "distance_m": 35.0}],
-  "sensors": [{"type": "rgb_camera", "frame_id": "camera_front"}, {"type": "lidar", "frame_id": "lidar_top"}, {"type": "radar", "frame_id": "radar_front"}],
+  "map_version": "UNVERIFIED",
+  "weather": {
+    "preset": "ClearNoon"
+  },
+  "ego_vehicle": {
+    "blueprint": "vehicle.tesla.model3",
+    "initial_speed_mps": 20.0,
+    "mass_kg": "UNSPECIFIED_FILL_BEFORE_RUN"
+  },
+  "road_surface": {
+    "friction_mu": 0.85,
+    "status": "SIMULATOR_PARAMETER_NOT_MEASURED_ROAD_FRICTION"
+  },
+  "actors": [
+    {
+      "id": "lead_static_obstacle",
+      "type": "static.prop.streetbarrier",
+      "distance_m": 35.0
+    }
+  ],
+  "sensors": [
+    {
+      "type": "rgb_camera",
+      "frame_id": "camera_front"
+    },
+    {
+      "type": "lidar",
+      "frame_id": "lidar_top"
+    },
+    {
+      "type": "radar",
+      "frame_id": "radar_front"
+    }
+  ],
   "fault_injection": [],
-  "metrics": ["minimum_clearance_m", "collision", "braking_distance_m", "peak_deceleration_mps2", "command_to_feedback_latency_ms"],
-  "evidence": {"save_raw_sensor_data": true, "save_actor_trajectory": true, "save_run_config": true},
-  "safety_notice": "SIMULATION_ONLY; never connect this scenario to a real vehicle actuator."
+  "metrics": [
+    "minimum_clearance_m",
+    "collision",
+    "braking_distance_m",
+    "peak_deceleration_mps2",
+    "command_to_feedback_latency_ms"
+  ],
+  "negative_controls": [
+    "把 μ 设为 0.05 仍判 ok → 说明 PHYS1 钳制未生效",
+    "拆除反应时间项后距离预测应系统性变短（回归锁必须变红）"
+  ],
+  "acceptance_thresholds": {
+    "collision_rate_max": 0.0,
+    "braking_distance_rel_err_max": 0.1,
+    "command_to_feedback_latency_p95_ms_max": 100
+  },
+  "model_assumptions": [
+    "一维恒定减速模型（含载荷转移由 3-DOF plant 单独承担）",
+    "μ 为仿真设定值，非路面实测",
+    "传感器延迟与抖动按清单给定分布注入，非整车实测谱"
+  ],
+  "failure_states": [
+    "reject（拒绝裁决）",
+    "degrade（降级到慢车道建议）",
+    "stale（时龄超限作废）",
+    "clamp（物理上限钳制）"
+  ],
+  "units": {
+    "distance": "m",
+    "speed": "m/s",
+    "accel": "m/s^2",
+    "time": "s",
+    "latency": "ms"
+  },
+  "evidence": {
+    "save_raw_sensor_data": true,
+    "save_actor_trajectory": true,
+    "save_run_config": true,
+    "save_random_seed": true,
+    "save_software_versions": true,
+    "raw_data_path": "FILL_ON_RUN"
+  },
+  "safety_notice": "SIMULATION_ONLY: 严禁接真实车辆执行器；无 ISO 26262 / SOTIF / ISO 21434 论证；本清单未运行，不构成任何实验结论。"
 }

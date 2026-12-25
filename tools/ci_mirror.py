@@ -224,7 +224,8 @@ def main():
              ("sdist 构建一致性", ["tools/make_sdist.py", "--outdir", "dist"], None),
              ("sdist --check", ["tools/make_sdist.py", "--outdir", "dist", "--check"], None),
              ("铁路工件复算", ["training/train_rail_mu.py", "--check"], None),
-             ("地面车回放可复算", ["tools/replay_ground_wheel.py", "--check"], None)]
+             ("地面车回放可复算", ["tools/replay_ground_wheel.py", "--check"], None),
+             ("实验清单结构与诚实性", ["tools/check_experiment_manifests.py"], None)]
     if not a.quick:
         steps += [("Lean 回执校验", ["tools/verify_lean.py"], None),
                   ("立项演示冒烟", ["demo_fastslow.py"], None)]
