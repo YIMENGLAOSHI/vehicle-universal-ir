@@ -147,6 +147,15 @@ python training/train_semantic.py     # 训练+蒸馏（需 sklearn，仅离线�
 python demo_semantic.py               # 修正前后裁决对照（纯 stdlib）
 ```
 
+> **PyPI 状态：尚未发布**。`vehicle-ir` 名字在 PyPI 上当前空闲（已核查），
+> 但发布通路受两个条件限制：① 开发机出口策略拦截 `upload.pypi.org` 的 POST（405，
+> 与凭据无关），② 推荐走 OIDC 可信发布，需一次性在 PyPI 侧登记可信发布方。
+> 已备好 `.github/workflows/release.yml`：打 tag `v<版本>` 即构建 wheel+sdist、
+> `twine check`、无密钥发布，并从公网索引装回来跑 18 项自检。
+> 启用方式：pypi.org → 账号/项目 → Publishing → Add a new publication →
+> GitHub Actions，填 Owner `YIMENGLAOSHI`、Repository `vehicle-universal-ir`、
+> Workflow name `release.yml`。
+
 ## 安装与封装
 
 零运行时依赖（内核是纯算术）。两条安装路径都验证过，且**在仓库外**冒烟：

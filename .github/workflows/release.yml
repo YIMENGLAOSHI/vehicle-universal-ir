@@ -1,0 +1,93 @@
+# CI: release — 打 tag 即发布到 PyPI（OIDC 可信发布，仓库内不存任何 PyPI token）
+#
+# 一次性前置（须在 PyPI 侧点两下，Agent 无法代做）：
+#   pypi.org → 你的账号（或 vehicle-ir 项目）→ Publishing → Add a new publication
+#   → Publisher type: GitHub Actions
+#     Owner: YIMENGLAOSHI   Repository: vehicle-universal-ir
+#     Workflow name: release.yml   Environment:（留空）
+#   保存后，本文件在 tag `v*` 时即可无密钥发布。
+#
+# 为什么不用 API token：token 一旦进入仓库/CI secret 就是长期凭据；
+# OIDC 每次运行现取短期凭据，泄露面小得多，也不需要把密钥交给任何自动化代理。
+
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+  id-token: write        # OIDC 必需
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 版本一致性：tag 与代码内声明必须相同，防止发出对不上号的版本
+      - name: 版本一致性
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, re
+          tag = os.environ["TAG"].lstrip("v")
+          init = pathlib.Path("kernel/__init__.py").read_text(encoding="utf-8")
+          toml = pathlib.Path("pyproject.toml").read_text(encoding="utf-8")
+          py = re.search(r'__version__ = "([^"]+)"', init).group(1)
+          tv = re.search(r'^version = "([^"]+)"', toml, re.M).group(1)
+          print("tag=%s kernel=%s pyproject=%s" % (tag, py, tv))
+          assert tag == py == tv, "版本不一致：发布中止"
+          PY
+
+      - name: 发布前门（复用主 CI 的三项硬校验）
+        run: |
+          python3 -m unittest discover -s tests -p "test_*.py"
+          python3 tools/live_demo.py --selftest
+          python3 tools/vehicle_check.py selftest
+
+      - name: 构建分布（纯标准库，不依赖 PyPI 取 build 后端）
+        run: |
+          python3 tools/make_wheel.py --outdir dist
+          python3 tools/make_wheel.py --outdir dist --check
+          python3 tools/make_sdist.py --outdir dist
+          python3 tools/make_sdist.py --outdir dist --check
+
+      - name: 校验分布元数据（twine check）
+        run: |
+          python3 -m pip install --quiet twine
+          python3 -m twine check dist/*
+
+      - name: 发布（OIDC 可信发布，无 token）
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          print-response: "download"
+
+      # 发完立刻从公网索引装一次：证明"发出去了且能用"，而不是"上传返回 200"
+      # 注：PyPI 索引有传播延迟，首次可能 404 → 先轮询项目 JSON，最多等 300s
+      - name: 发布后冒烟（从 PyPI 安装并跑自检）
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VER="${TAG#v}"
+          for i in $(seq 1 30); do
+            if curl -fsS "https://pypi.org/pypi/vehicle-ir/${VER}/json" >/dev/null; then
+              echo "索引已就绪（第 ${i} 次探测）"; break
+            fi
+            echo "等待索引传播 ${i}/30 ..."; sleep 10
+          done
+          curl -fsS "https://pypi.org/pypi/vehicle-ir/${VER}/json" >/dev/null
+          python3 -m venv /tmp/post
+          /tmp/post/bin/python -m pip install --quiet --upgrade pip
+          /tmp/post/bin/python -m pip install --quiet --index-url https://pypi.org/simple "vehicle-ir==${VER}"
+          cd /tmp
+          /tmp/post/bin/python -c "import vehicleir; r=vehicleir.decide('submarine', {'speed_mps':5,'distance_m':40,'closing_speed_mps':2,'depth_m':60}); print('published OK', vehicleir.__version__, r['verdict']['severity'], r['frame']['depth_m'])"
+          /tmp/post/bin/python -m vehicleir.cli --selftest | tail -2
+          /tmp/post/bin/vehicle-live --version
