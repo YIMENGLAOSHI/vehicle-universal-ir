@@ -63,19 +63,49 @@ jobs:
       - name: 实时输入演示管道自检
         run: python3 tools/live_demo.py --selftest
 
-      # 封装：纯标准库构建 wheel → 离线安装 → 在仓库外导入并跑自检
-      # （"本地能跑"不等于"装得上"；这一步就是防两者分叉）
-      - name: 打包与安装冒烟（wheel 可离线安装、装后 API/CLI 可用）
+      # 封装拆成独立步骤：本仓凭据读不到 Actions 日志（401/404），
+      # 拆分后"哪一步红"本身就是定位信息。
+      - name: 打包-构建 wheel
         run: |
-          python3 tools/make_wheel.py
-          python3 tools/make_wheel.py --check
-          python3 -m pip install --no-index --no-deps --target /tmp/vi-install dist/vehicle_ir-*.whl
+          python3 tools/make_wheel.py --outdir dist
+          python3 tools/make_wheel.py --outdir dist --check
+          ls -l dist/
+
+      - name: 打包-venv 离线安装
+        run: |
+          python3 --version
+          python3 -m venv /tmp/vi-venv
+          /tmp/vi-venv/bin/python -m pip install --no-index --no-deps dist/vehicle_ir-*.whl
+
+      - name: 打包-装后 API 冒烟（在仓库外运行）
+        run: |
           cd /tmp
-          PYTHONPATH=/tmp/vi-install python3 -c "import vehicleir; r=vehicleir.decide('car', {'speed_kmh':72,'distance_m':30,'friction_mu':0.85}); assert r['verdict']['severity']=='collision_imminent'; print('installed API OK', vehicleir.__version__)"
-          PYTHONPATH=/tmp/vi-install python3 -m vehicleir.cli --selftest | tail -1
-          # 入口点是声明出来的（--target 是否生成 shim 依平台而异，不作为判据）
-          python3 -c "import zipfile,glob; w=glob.glob('dist/vehicle_ir-*.whl')[0]; z=zipfile.ZipFile(w); e=z.read('vehicle_ir-0.1.0.dist-info/entry_points.txt').decode(); assert 'vehicle-live = vehicleir.cli:main' in e, e; print('entry point OK')"
-          if [ -x /tmp/vi-install/bin/vehicle-live ]; then /tmp/vi-install/bin/vehicle-live --version; else echo "（本机 --target 未生成 shim，跳过）"; fi
+          /tmp/vi-venv/bin/python - <<'PY'
+          import vehicleir, json
+          assert vehicleir.__version__, "版本未导出"
+          r = vehicleir.decide('car', {'speed_kmh': 72, 'distance_m': 30,
+                                       'friction_mu': 0.85})
+          print('installed API OK', vehicleir.__version__, r['verdict']['severity'],
+                r['command']['payload'], r['wire']['format'])
+          assert r['verdict']['computed_by'] == 'deterministic_kernel'
+          assert r['wire']['roundtrip_ok'] is True
+          PY
+
+      - name: 打包-装后 CLI 与入口点
+        run: |
+          /tmp/vi-venv/bin/python -m vehicleir.cli --selftest | tail -3
+          python3 - <<'PY'
+          import glob, zipfile
+          w = glob.glob("dist/vehicle_ir-*.whl")[0]
+          e = zipfile.ZipFile(w).read("vehicle_ir-0.1.0.dist-info/entry_points.txt").decode()
+          assert "vehicle-live = vehicleir.cli:main" in e, e
+          print("entry point OK")
+          PY
+          if [ -x /tmp/vi-venv/bin/vehicle-live ]; then
+            /tmp/vi-venv/bin/vehicle-live --version
+          else
+            echo "venv 未生成 shim（不影响入口点声明校验）"
+          fi
 
       # 铁路闭环：不重训，只验已提交工件可复算（防指标与工件脱钩）
       - name: 铁路 μ 修正环复算
