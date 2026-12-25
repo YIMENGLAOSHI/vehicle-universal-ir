@@ -166,6 +166,39 @@ def schema_gate():
     return (not bad), ("%d 份 Schema 合规" % len(files) if not bad else "; ".join(bad[:3]))
 
 
+def wheel_entry_gate():
+    """装后入口点的本地等价核（CI 也跑同一断言）。
+
+    存在理由：run#39 里 CI 因写死 `vehicle_ir-0.1.0.dist-info` 而 KeyError，
+    本地镜像当时没有这一步，于是"本地绿、CI 红"又发生一次。
+    """
+    import glob
+    import zipfile
+    import re as _re
+    ver = None
+    txt = open(os.path.join(ROOT, "kernel", "__init__.py"), encoding="utf-8").read()
+    m = _re.search(r'^__version__ = "([^"]+)"', txt, re.M)
+    if m:
+        ver = m.group(1)
+    whls = glob.glob(os.path.join(ROOT, "dist", "vehicle_ir-*.whl"))
+    if not whls:
+        return False, "dist/ 无 wheel（先跑构建步）"
+    target = [w for w in whls if ver and os.path.basename(w) == "vehicle_ir-%s-py3-none-any.whl" % ver]
+    if not target:
+        return False, "没有与 kernel __version__=%s 对应的 wheel：%s" % (
+            ver, [os.path.basename(x) for x in whls])
+    z = zipfile.ZipFile(target[0])
+    names = [n for n in z.namelist() if n.endswith(".dist-info/entry_points.txt")]
+    if len(names) != 1:
+        return False, "entry_points.txt 定位异常（%d 个）" % len(names)
+    e = z.read(names[0]).decode()
+    if "vehicle-live = vehicleir.cli:main" not in e:
+        return False, "console script 未声明"
+    if not names[0].startswith("vehicle_ir-%s.dist-info/" % ver):
+        return False, "dist-info 目录版本与 kernel 不一致：%s" % names[0]
+    return True, "wheel %s 入口点与 dist-info 自洽" % ver
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
@@ -183,6 +216,7 @@ def main():
              ("版本单源一致", ["tools/version_consistency.py"], None),
              ("wheel 构建一致性", ["tools/make_wheel.py", "--outdir", "dist"], None),
              ("wheel --check", ["tools/make_wheel.py", "--outdir", "dist", "--check"], None),
+             ("wheel 入口点自洽（版本/dist-info）", None, wheel_entry_gate),
              ("sdist 构建一致性", ["tools/make_sdist.py", "--outdir", "dist"], None),
              ("sdist --check", ["tools/make_sdist.py", "--outdir", "dist", "--check"], None),
              ("铁路工件复算", ["training/train_rail_mu.py", "--check"], None)]

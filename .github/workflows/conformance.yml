@@ -124,10 +124,17 @@ jobs:
           /tmp/vi-venv/bin/python -m vehicleir.cli --selftest | tail -3
           python3 - <<'PY'
           import glob, zipfile
+          # dist-info 目录名含版本号：上一版把 0.1.0 写死在此，
+          # 升 0.2.0 后 CI KeyError（run#39 第 13 步的红因）。改为动态定位并自洽校验。
           w = glob.glob("dist/vehicle_ir-*.whl")[0]
-          e = zipfile.ZipFile(w).read("vehicle_ir-0.1.0.dist-info/entry_points.txt").decode()
+          z = zipfile.ZipFile(w)
+          names = [n for n in z.namelist() if n.endswith(".dist-info/entry_points.txt")]
+          assert len(names) == 1, ("entry_points.txt 定位异常", w, z.namelist()[:6])
+          e = z.read(names[0]).decode()
           assert "vehicle-live = vehicleir.cli:main" in e, e
-          print("entry point OK")
+          ver = w.split("vehicle_ir-")[1].split("-py3")[0]
+          assert names[0].startswith("vehicle_ir-%s.dist-info/" % ver), (names[0], ver)
+          print("entry point OK, version", ver)
           PY
           if [ -x /tmp/vi-venv/bin/vehicle-live ]; then
             /tmp/vi-venv/bin/vehicle-live --version
