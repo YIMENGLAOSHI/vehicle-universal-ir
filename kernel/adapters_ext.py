@@ -6,8 +6,10 @@
   * 固定翼 = fixed_wing：地面滑跑段有 μ（跑道附着），空中段 μ=null 且减速
     能力远低于轮式——档案 max_decel 取空中值（保守），防空中"刹停"幻觉。
   * 潜艇 = marine：μ=null（水介质无地面附着概念），a_max 极低（水阻+推力反向），
-    执行字段是压载/纵倾/倒车，深度进了 SensorFrame（altitude_m 复用为深度语义需
-    在档案标注，v0.2 应引入独立 depth 字段——先以 -depth 负值记录并注明）。
+    执行字段是压载/纵倾/倒车。深度用**独立字段 depth_m**（向下为正）：
+    早期版本把深度以负值塞进 altitude_m，与 sensor_frame schema 的
+    `altitude_m minimum: 0` 直接冲突（该违规由 tests/test_pipeline.py 的
+    schema 校验抓出，已修；altitude_m 恢复“高于基准面且非负”原义）。
 """
 from __future__ import annotations
 
@@ -98,6 +100,9 @@ def to_sensor_frame_marine(raw, age_budget_ms=300):
     depth = float(raw["depth_m"])
     if depth < 0:
         raise KernelError("ADP2 depth_m 必须为正（深度向下为正的约定）")
+    if raw.get("altitude_m") is not None:
+        raise KernelError("ADP3 海洋底盘不得同时给 altitude_m 与 depth_m"
+                          "（两者符号约定相反，混填必出错）")
     return {
         "frame_id": "urn:vehicle-ir:frame:sm-%d" % int(time.time() * 1000 % 1e12),
         "chassis_type": "marine",
@@ -108,7 +113,8 @@ def to_sensor_frame_marine(raw, age_budget_ms=300):
         "obstacle": ob,
         "friction_mu": None,
         "grade_deg": 0.0,
-        "altitude_m": -depth,                # 约定：海洋语境下负值=深度（v0.2 立独立字段）
+        "altitude_m": None,
+        "depth_m": depth,                # 独立字段：不再挪用 altitude_m 记负深度
         "sensor_health": {"vision_ok": bool(raw.get("vision_ok", True)),
                           "thermal_ok": bool(raw.get("thermal_ok", True)),
                           "radar_ok": bool(raw.get("sonar_ok", True)),
