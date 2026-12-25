@@ -93,10 +93,10 @@ PhysicsVerdict（通用：severity / required_action_class，与底盘种类无�
 ## 运行
 
 ```bash
-python tools/ci_mirror.py                      # 一条命令跑完 CI 门禁（18 项检查；卫生 5 门在 CI 中合为两步）
+python tools/ci_mirror.py                      # 一条命令跑完 CI 门禁（19 项检查；卫生 5 门在 CI 中合为两步）
 python tools/vehicle_check.py selftest        # 18/18 黄金向量（8 正 10 负）
 python tools/live_demo.py --selftest          # 21/21 项自检（20 条场景含 7 条负向对照 + 1 项复算确定性）
-python -m unittest discover -s tests -p "test_*.py"   # 131 项：内核/仲裁/线格式/管道/语义反哺/时龄/档位/塔吊/铁路/动力学/观测门禁
+python -m unittest discover -s tests -p "test_*.py"   # 143 项：内核/仲裁/线格式/管道/语义反哺/时龄/档位/塔吊/铁路/动力学/观测门禁/OOD漂移
 python tools/metrics_gate.py                  # README 声称数字 == 实测数字（防文档漂移）
 python demo_fastslow.py                       # 立项场景端到端演示
 python tools/gen_roundtrip_vectors.py         # 重新生成 24 条线格式往返向量（轮8/桨8/潜4/固4）

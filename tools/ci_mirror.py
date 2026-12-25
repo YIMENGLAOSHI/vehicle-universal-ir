@@ -37,8 +37,12 @@ def ast_gate():
     import ast
     import pathlib
     std = std_from_workflow()
+    # 扫描范围必须与 CI 一致（kernel/tools/tests）——否则镜像与 CI 口径漂移。
+    # training/ 只贡献「仓内模块名」豁免（如 tests 引 data_gen），不参与扫描：
+    # 训练侧允许 sklearn，部署内核不允许。
     roots = [pathlib.Path(ROOT) / r for r in ("kernel", "tools", "tests")]
     local = {p.stem for r in roots for p in r.glob("*.py")}
+    local |= {p.stem for p in (pathlib.Path(ROOT) / "training").glob("*.py")}
     allow = std | local
     bad = []
     for root in roots:
@@ -219,7 +223,8 @@ def main():
              ("wheel 入口点自洽（版本/dist-info）", None, wheel_entry_gate),
              ("sdist 构建一致性", ["tools/make_sdist.py", "--outdir", "dist"], None),
              ("sdist --check", ["tools/make_sdist.py", "--outdir", "dist", "--check"], None),
-             ("铁路工件复算", ["training/train_rail_mu.py", "--check"], None)]
+             ("铁路工件复算", ["training/train_rail_mu.py", "--check"], None),
+             ("地面车回放可复算", ["tools/replay_ground_wheel.py", "--check"], None)]
     if not a.quick:
         steps += [("Lean 回执校验", ["tools/verify_lean.py"], None),
                   ("立项演示冒烟", ["demo_fastslow.py"], None)]

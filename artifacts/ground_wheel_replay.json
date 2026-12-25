@@ -1,0 +1,50 @@
+{
+ "artifact": "vehicle-universal-ir/ground-wheel-replay",
+ "scope": "SIMULATION_ONLY — plant 是 3-DOF 研究模型，不是真车数据",
+ "seed": 20261225,
+ "n": 600,
+ "dt_s": 0.005,
+ "plant": "kernel/vehicle_dynamics.py（准静态载荷转移 + 摩擦圆两步钳制）",
+ "estimator": "kernel/physics.py（一维恒定减速 + v·(t_react+age)）",
+ "plant_saturated_frames": 600,
+ "plant_cannot_stop_frames": 0,
+ "arms": {
+  "raw_kernel": {
+   "n_compared": 600,
+   "mae_m": 15.0541,
+   "p95_m": 53.9981,
+   "danger_rate": 0.6517,
+   "overcautious_rate": 0.0017
+  },
+  "semantic_bridge": {
+   "n_compared": 600,
+   "mae_m": 9.3753,
+   "p95_m": 26.9615,
+   "danger_rate": 0.5867,
+   "overcautious_rate": 0.0017
+  },
+  "bridge_x0.9": {
+   "n_compared": 600,
+   "mae_m": 7.8675,
+   "p95_m": 21.9157,
+   "danger_rate": 0.395,
+   "overcautious_rate": 0.0983
+  },
+  "bridge_x0.8": {
+   "n_compared": 600,
+   "mae_m": 8.8791,
+   "p95_m": 28.9878,
+   "danger_rate": 0.1217,
+   "overcautious_rate": 0.2767
+  },
+  "bridge_x0.7": {
+   "n_compared": 600,
+   "mae_m": 15.3292,
+   "p95_m": 43.1799,
+   "danger_rate": 0.0,
+   "overcautious_rate": 0.35
+  }
+ },
+ "finding": "内核在 ground_wheel 上系统性偏乐观；修正表降低误差但未消除危险侧。",
+ "self_sha256": "dff49b743404c5bf5f58c0918141bb508f95f18b7c9608e3a3d5669d78e0fa7f"
+}

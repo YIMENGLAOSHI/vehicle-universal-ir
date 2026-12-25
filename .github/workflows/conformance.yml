@@ -32,6 +32,9 @@ jobs:
           roots = [pathlib.Path(r) for r in ("kernel", "tools", "tests")]
           # 跨目录导入（tests -> kernel）同属本仓代码：豁免集必须全局计算
           local = {p.stem for r in roots for p in r.glob("*.py")}
+          # training/ 的模块名同样算「仓内」：tests 可 import data_gen 做漂移回归。
+          # 注意：只并入豁免集，不并入扫描范围——训练侧允许 sklearn，部署内核不允许。
+          local |= {p.stem for p in pathlib.Path("training").glob("*.py")}
           allow = std | local
           for root in roots:
               for f in root.glob("*.py"):
@@ -145,6 +148,9 @@ jobs:
       # 铁路闭环：不重训，只验已提交工件可复算（防指标与工件脱钩）
       - name: 铁路 μ 修正环复算
         run: python3 training/train_rail_mu.py --check
+
+      - name: 地面车回放可复算（3-DOF plant vs 内核误差回归）
+        run: python3 tools/replay_ground_wheel.py --check
 
       - name: Lean 回执校验（完整性/禁词/编译事实/阴性对照）
         run: python3 tools/verify_lean.py

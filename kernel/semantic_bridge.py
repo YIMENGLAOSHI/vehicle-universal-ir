@@ -45,24 +45,42 @@ def regime_of(frame_key_regimes):
 
 
 def correct_mu(mu_obs, features, artifact):
-    """mu_obs + 蒸馏表修正，双钳制。返回 (mu_used, info)。"""
+    """mu_obs + 蒸馏表修正，双钳制。返回 (mu_used, info)。
+
+    分布外输入一律保守：桶缺失/未知枚举/缺失字段/非有限或负速度
+    都只回退成「不修正」，绝不带着可疑输入去查表。
+    """
     table = artifact["table"]
-    speed = float(features["speed_mps"])
-    reg = features["regime"]
+    speed = _finite_or_none(features.get("speed_mps"))
+    if speed is None or speed < 0.0:
+        return mu_obs, {"source": "raw", "clamped": False, "rejected_input": True,
+                        "why": "速度非法/非有限 → 保守不修正"}
+    reg = features.get("regime")
+    if not isinstance(reg, str) or not reg:
+        return mu_obs, {"source": "raw", "clamped": False, "rejected_input": True,
+                        "why": "regime 缺失或类型非法 → 保守不修正"}
     bi = _bucket(speed, artifact["speed_buckets"])
     corr = table.get("%s|b%d" % (reg, bi))
     if corr is None:
         return mu_obs, {"source": "raw", "clamped": False,
                         "why": "桶缺失 → 保守回退（不修正）"}
-    corr = max(-CORRECTION_ABS_MAX, min(CORRECTION_ABS_MAX, float(corr)))
-    mu_used = mu_obs + corr
+    corr_raw = float(corr)
+    corr = max(-CORRECTION_ABS_MAX, min(CORRECTION_ABS_MAX, corr_raw))
+    corr_clamped = abs(corr - corr_raw) > 1e-12
+    mu_obs_f = _finite_or_none(mu_obs)
+    if mu_obs_f is None:
+        raise BridgeInputError("μ 观测值非有限数值（%r）" % (mu_obs,))
+    mu_used = mu_obs_f + corr
     clamped = False
-    if mu_used < 0.05:
-        mu_used, clamped = 0.05, True
+    # 下界不得凭空造附着力：观测 μ 本身很小/为零时，修正结果也不得超过观测 μ
+    floor = min(0.05, mu_obs_f)
+    if mu_used < floor:
+        mu_used, clamped = floor, True
     if mu_used > 1.5:
         mu_used, clamped = 1.5, True
     return round(mu_used, 4), {
         "source": "semantic(inferred)", "clamped": clamped,
+        "correction_clamped": corr_clamped,
         "correction": corr, "bucket": "%s|b%d" % (reg, bi)}
 
 
@@ -73,6 +91,26 @@ def _bucket(speed, buckets):
     return len(buckets) - 1
 
 
+class BridgeInputError(ValueError):
+    """物理输入本身不可信——上游必须拒绝裁决，而不是拿一个看起来合理的数继续算。
+
+    存在理由（评审发现）：原实现对 μ≤0 会「地板到 0.05」，等于凭空造出
+    0.49 m/s² 的附着力；NaN/inf/负速度也会被静默分桶。文档 §4.2 要求
+    分布外输入必须显式降级——既不抛未捕获异常，也不伪造能力。
+    """
+
+
+def _finite_or_none(x):
+    """把 NaN/±inf/非数值统一收敛成 None（不引 math，保持零依赖面最小）。"""
+    try:
+        f = float(x)
+    except (TypeError, ValueError):
+        return None
+    if f != f or f == float("inf") or f == float("-inf"):
+        return None
+    return f
+
+
 def corrected_a_max(profile, frame, artifact):
     """语义修正后的 a_max —— 但 PHYS1 与档案值两条硬线不动。
 
@@ -81,12 +119,22 @@ def corrected_a_max(profile, frame, artifact):
     """
     mu_raw = frame.get("friction_mu")
     if mu_raw is None:
-        raise ValueError("semantic_bridge 仅适用于轮式（有 μ）场景")
+        raise BridgeInputError("semantic_bridge 仅适用于轮式（有 μ）场景")
+    mu_f = _finite_or_none(mu_raw)
+    if mu_f is None:
+        raise BridgeInputError("μ 非法（非数值或 NaN/inf）：%r" % (mu_raw,))
+    if mu_f < 0.0:
+        raise BridgeInputError("μ 为负（%s）：传感器或标定坏了，拒绝给出 a_max" % mu_f)
+    if mu_f > 1.4:
+        # 与内核 PHYS1 同一口径：>1.4g 属档案规格错误，不在这里悄悄钳成可用值
+        raise BridgeInputError("μ=%.3f 超物理可能（>1.4g），规格错误" % mu_f)
+    if "speed_mps" not in frame:
+        raise BridgeInputError("缺 speed_mps，无法定位速度桶")
     feats = {"speed_mps": frame["speed_mps"]}
     # regime 由温度+观测 μ 推断（特征在 data_gen 中为 one-hot，桥内用最近桶）
-    reg = _infer_regime(mu_raw, frame.get("sensor_temp_c"))
+    reg = _infer_regime(mu_f, frame.get("sensor_temp_c"))
     feats["regime"] = reg
-    mu_used, info = correct_mu(mu_raw, feats, artifact)
+    mu_used, info = correct_mu(mu_f, feats, artifact)
     a_raw = float(profile["max_decel_mps2"])
     ceiling = mu_used * G
     a_max = round(min(a_raw, ceiling), 4)
