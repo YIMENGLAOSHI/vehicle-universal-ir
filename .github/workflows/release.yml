@@ -39,20 +39,28 @@ jobs:
         with:
           python-version: "3.12"
 
-      # 版本一致性：tag 与代码内声明必须相同，防止发出对不上号的版本
+      # 版本一致性：代码内两处声明必须相同；tag 触发时还须与 tag 相同。
+      # （干跑的 ref 是分支名，不参与版本比对——上一版把它当 tag 比，
+      #   导致 release run#1 必然红在这一步，属我自己的设计缺陷。）
       - name: 版本一致性
         env:
-          TAG: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
         run: |
           python3 - <<'PY'
           import os, pathlib, re
-          tag = os.environ["TAG"].lstrip("v")
+          ref = os.environ["REF"]
           init = pathlib.Path("kernel/__init__.py").read_text(encoding="utf-8")
           toml = pathlib.Path("pyproject.toml").read_text(encoding="utf-8")
           py = re.search(r'__version__ = "([^"]+)"', init).group(1)
           tv = re.search(r'^version = "([^"]+)"', toml, re.M).group(1)
-          print("tag=%s kernel=%s pyproject=%s" % (tag, py, tv))
-          assert tag == py == tv, "版本不一致：发布中止"
+          print("code(kernel)=%s code(pyproject)=%s ref=%s" % (py, tv, ref))
+          assert py == tv, "两处版本声明不一致：发布中止"
+          m = re.match(r"^refs/tags/v(.+)$", ref)
+          if m:
+              assert m.group(1) == py, "tag 版本 %s 与代码 %s 不符：发布中止" % (m.group(1), py)
+              print("tag 比对 OK")
+          else:
+              print("非 tag 触发（干跑）：跳过 tag 比对")
           PY
 
       - name: 发布前门（复用主 CI 的三项硬校验）
@@ -74,13 +82,20 @@ jobs:
           python3 -m twine check dist/*
 
       - name: 发布（OIDC 可信发布，无 token）
+        if: github.event_name == 'push' || inputs.dry_run != true
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           print-response: "download"
 
+      # 干跑时明确记录"已跳过发布"，免得后来人误以为发过了
+      - name: 干跑说明
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        run: echo "dry_run=true：以上仅验证到上传前一步，未向 PyPI 发布任何文件。"
+
       # 发完立刻从公网索引装一次：证明"发出去了且能用"，而不是"上传返回 200"
       # 注：PyPI 索引有传播延迟，首次可能 404 → 先轮询项目 JSON，最多等 300s
       - name: 发布后冒烟（从 PyPI 安装并跑自检）
+        if: github.event_name == 'push' || inputs.dry_run != true
         env:
           TAG: ${{ github.ref_name }}
         run: |
