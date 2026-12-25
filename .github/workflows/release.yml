@@ -16,6 +16,14 @@ on:
   push:
     tags:
       - "v*"
+  # 干跑：在 runner 上执行除上传外的一切（版本一致性/门禁/构建/twine check）。
+  # 用途：在没有 PyPI 侧可信发布方之前，也能证明发布链路本身是通的。
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "只跑到上传前一步（true=不发布）"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
