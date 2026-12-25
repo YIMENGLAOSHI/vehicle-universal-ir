@@ -68,7 +68,8 @@ python tools/live_demo.py --selftest
 归一 SensorFrame（速度/加速度/障碍距离/闭速/摩擦μ/坡度/传感器健康）
         ▼
 确定性物理裁决内核（快车道，纯算术，无 LLM 无 token，实测 <1ms）
-   停车距离 = v²/(2·a_max) + v·t_react ；余量 = 距离 − 停车距离
+   停车距离 = v²/(2·a_max) + v·(t_react + 快照时龄) ；余量 = 距离 − 停车距离
+   时龄不是"新鲜与否"的是非题：120 km/h 下 150 ms 旧帧就是 5.0 m，必须进物理量
    a_max 取自该底盘**实测**档案（轮式还受 μ·g 物理上限约束）
         ▼
 PhysicsVerdict（通用：severity / required_action_class，与底盘种类无关）

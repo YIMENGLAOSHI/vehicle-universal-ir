@@ -46,9 +46,13 @@ def _verdict_id(frame):
 
 def compute_verdict(profile, frame, now_ms=None):
     """VehicleProfile + SensorFrame -> PhysicsVerdict（纯函数，可逐位复现）。"""
-    # --- 时龄守卫（AGE1）：过龄快照作废 ---
+    # --- 时龄守卫（AGE1/AGE2）---
+    #   AGE1：超过预算的快照作废（原有语义）；
+    #   AGE2：时间戳在未来（负时龄）说明时钟源不可信，同样拒裁。
     now = frame["timestamp_ms"] if now_ms is None else now_ms
     age = now - frame["timestamp_ms"]
+    if age < 0:
+        raise KernelError("AGE2 快照时间戳超前 %dms（时钟不同步），拒绝裁决" % (-age))
     if age > frame["age_budget_ms"]:
         raise KernelError("AGE1 快照时龄 %dms 超预算 %dms，拒绝裁决"
                           % (age, frame["age_budget_ms"]))
@@ -74,8 +78,13 @@ def compute_verdict(profile, frame, now_ms=None):
         a_max = min(a_max, mu * G)
 
     v = float(frame["speed_mps"])
+    # 反应项必须含**快照时龄**：AGE1 只负责“太旧就作废”，但没说过 149ms 的帧没有误差。
+    # 一帧 age 毫秒前的位置，到裁决时已经偏移 v·age——120km/h 下 150ms 就是 5.0 m。
+    # 此前该误差被完全忽略（余量按新鲜帧算），会系统性高估安全余量。
     t_r = float(profile["reaction_time_s"])
-    reaction = v * t_r
+    age_s = age / 1000.0
+    reaction = v * (t_r + age_s)
+    age_distance = v * age_s
     stopping = (v * v) / (2.0 * a_max) + reaction
 
     ob = frame.get("obstacle") or {}
@@ -108,7 +117,10 @@ def compute_verdict(profile, frame, now_ms=None):
         "chassis_type": profile["chassis_type"],
         "speed_mps": v,
         "a_max_mps2": round(a_max, 4),
+        "reaction_time_used_s": round(t_r + age_s, 4),
         "reaction_distance_m": round(reaction, 3),
+        "snapshot_age_ms": int(age),
+        "age_distance_m": round(age_distance, 3),
         "stopping_distance_m": round(stopping, 3),
         "margin_m": round(margin, 3),
         "severity": severity,

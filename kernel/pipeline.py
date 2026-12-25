@@ -149,10 +149,14 @@ def plain_text(profile, frame, verdict, cmd, wire, action_taken=None):
     up = ("（内核要求 %s，仲裁按规避能力升级为 %s）" % (
         verdict["required_action_class"], taken)
         if taken != verdict["required_action_class"] else "")
-    return ("车速 %.1f %s%s%s%s。要停住需要 %.1f m（含反应 %.1f m），"
+    age_ms = verdict.get("snapshot_age_ms", 0)
+    age_m = verdict.get("age_distance_m", 0.0)
+    stale = ("（快照已 %.0f ms，其中时龄贡献 %.2f m）" % (age_ms, age_m)
+             if age_ms else "")
+    return ("车速 %.1f %s%s%s%s。要停住需要 %.1f m（含反应 %.1f m%s），"
             "而目标只在 %.1f m 处 → 余量 %.1f m → 判定 %s：%s。"
             "下发指令 %s%s%s%s。") % (
-        v, unit, kph, where, surf, stop, verdict["reaction_distance_m"], dist, marg,
+        v, unit, kph, where, surf, stop, verdict["reaction_distance_m"], stale, dist, marg,
         verdict["severity"], SEVERITY_PLAIN[verdict["severity"]],
         taken, up, " → " if act else "", act_s)
 

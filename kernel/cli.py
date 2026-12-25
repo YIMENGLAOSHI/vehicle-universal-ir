@@ -124,6 +124,12 @@ def cmd_selftest():
                            % (st, e["stopping_min"], e["stopping_max"]))
         if e.get("advisory") and not (res["command"].get("advisory_text") or "").strip():
             bad.append("慢车道缺建议文本")
+        if e.get("age_ms") is not None and v.get("snapshot_age_ms") != e["age_ms"]:
+            bad.append("snapshot_age_ms=%s 期望 %s" % (v.get("snapshot_age_ms"), e["age_ms"]))
+        if e.get("age_distance_m") is not None:
+            got = v.get("age_distance_m")
+            if abs(got - e["age_distance_m"]) > 0.05:
+                bad.append("age_distance_m=%s 期望 %s" % (got, e["age_distance_m"]))
         if e.get("depth_m") is not None and res["frame"].get("depth_m") != e["depth_m"]:
             bad.append("depth_m=%s 期望 %s" % (res["frame"].get("depth_m"), e["depth_m"]))
         if e.get("altitude_null") and res["frame"].get("altitude_m") is not None:
