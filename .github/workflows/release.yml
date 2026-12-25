@@ -32,6 +32,11 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    env:
+      # 两种发布方式并存，按仓库是否配置了 PYPI_TOKEN 自动选择：
+      #   有 → twine + API token（自动化凭据，可在 PyPI 侧随时撤销）
+      #   无 → OIDC 可信发布（需在 PyPI 登记可信发布方，一次人工确认）
+      PYPI_TOKEN: ${{ secrets.PYPI_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -81,8 +86,16 @@ jobs:
           python3 -m pip install --quiet twine
           python3 -m twine check dist/*
 
+      - name: 发布（twine + API token）
+        if: (github.event_name == 'push' || inputs.dry_run != true) && env.PYPI_TOKEN != ''
+        env:
+          PYPI_USERNAME: __token__
+          PYPI_PASSWORD: ${{ secrets.PYPI_TOKEN }}
+        run: |
+          python3 -m twine upload --repository pypi --non-interactive --disable-progress-bar dist/*
+
       - name: 发布（OIDC 可信发布，无 token）
-        if: github.event_name == 'push' || inputs.dry_run != true
+        if: (github.event_name == 'push' || inputs.dry_run != true) && env.PYPI_TOKEN == ''
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           print-response: "download"
