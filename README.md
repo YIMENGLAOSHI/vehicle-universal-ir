@@ -197,8 +197,7 @@ vehicle-live --json '{"profile":"truck","raw":{"speed_kmh":90,"distance_m":80,"f
 docker build -t vehicle-ir:0.1.0 .
 docker run --rm vehicle-ir:0.1.0 --selftest
 echo '{"profile":"car","raw":{"speed_kmh":72,"distance_m":30,"friction_mu":0.85}}' \
-  | docker run --rm -i vehicle-ir:0.1.0 --input -
-```
+  | docker run --rm -i vehicle-ir:0.1.0 --input -```
 
 CI 里的「打包与安装冒烟」步骤会真实安装到临时目录并**切到仓库外**执行，
 防的就是"仓库里能跑、装上就崩"。契约变更登记见
