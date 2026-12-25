@@ -1,5 +1,7 @@
 # vehicle-universal-ir — 通用载具中间表示与快慢双车道执行框架（v0.1）
 
+> 🏠 [账户主页](https://github.com/YIMENGLAOSHI) ｜ 🗂 [全目录 garden-index](https://github.com/YIMENGLAOSHI/garden-index) ｜ 📜 [运营登记 garden-registry](https://github.com/YIMENGLAOSHI/garden-registry)
+
 一句话：**「前方有障碍物，不管什么交通工具都得停下」是物理裁决层的事；
 「汽车动轮子、飞机动螺旋桨」是输出适配器的事；「大模型怎么说」是慢车道的事，
 永远不进控制链。** 三件事解耦，本仓把它们钉进契约、黄金向量与仲裁纪律。
