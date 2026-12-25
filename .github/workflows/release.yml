@@ -89,8 +89,11 @@ jobs:
       - name: 发布（twine + API token）
         if: (github.event_name == 'push' || inputs.dry_run != true) && env.PYPI_TOKEN != ''
         env:
-          PYPI_USERNAME: __token__
-          PYPI_PASSWORD: ${{ secrets.PYPI_TOKEN }}
+          # twine 读的是 TWINE_USERNAME / TWINE_PASSWORD，不是 PYPI_*。
+          # （上一版写错变量名，导致 run#3 红在这一步：拿不到凭据即失败，
+          #   经核查 PyPI 上无半成品残留，版本号未被占用。）
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_TOKEN }}
         run: |
           python3 -m twine upload --repository pypi --non-interactive --disable-progress-bar dist/*
 
@@ -109,10 +112,9 @@ jobs:
       # 注：PyPI 索引有传播延迟，首次可能 404 → 先轮询项目 JSON，最多等 300s
       - name: 发布后冒烟（从 PyPI 安装并跑自检）
         if: github.event_name == 'push' || inputs.dry_run != true
-        env:
-          TAG: ${{ github.ref_name }}
         run: |
-          VER="${TAG#v}"
+          VER=$(python3 -c "import re,pathlib;print(re.search(r'__version__ = .([^\\x22]+).', pathlib.Path('kernel/__init__.py').read_text(encoding='utf-8')).group(1))")
+          echo "待验证版本 = ${VER}"
           for i in $(seq 1 30); do
             if curl -fsS "https://pypi.org/pypi/vehicle-ir/${VER}/json" >/dev/null; then
               echo "索引已就绪（第 ${i} 次探测）"; break
