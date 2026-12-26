@@ -29,8 +29,15 @@ SCHEMA_DIR = os.path.join(ROOT, "schemas")
 
 
 def sha_file(path):
-    """按字节算，不做行尾转换——否则'验证用的东西'自己先被规范化改写。"""
-    return hashlib.sha256(open(path, "rb").read()).hexdigest()
+    """内容哈希：先归一行尾再算。
+
+    为什么不能直接按字节算：本仓 `.gitattributes` 把 *.json 钉成 eol=lf，
+    但 Windows 上 Python 文本模式写盘会落 CRLF —— 按字节哈希会让
+    「本地算的哈希」和「CI 检出后算的哈希」不一致，契约卡当场自相矛盾
+    （run#44 的红灯就是这么来的）。哈希要表达的是**内容**，不是检出时的行尾。
+    """
+    data = open(path, "rb").read()
+    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
 
 
 def build_card():
