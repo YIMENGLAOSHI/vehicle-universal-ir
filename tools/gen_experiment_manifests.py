@@ -127,8 +127,10 @@ EXPERIMENTS = {
         "acceptance_thresholds": {
             "unreported_feedback_mismatch_rate_max": 0.0,
         },
-        "notes": "本仓当前无执行器反馈通路（文档1 §2.2 已列为短板），"
-                 "此清单先定义判据，实现在 P1 后续。",
+        "notes": "内核侧已实现一致性判定 `kernel/feedback.py`（FB1 超时 / FB2 缺失或执行器自报"
+                 "故障 / FB3 响应不一致 / FB4 缺回读 / FB5 需执行器侧证据的饱和）。"
+                 "本清单定义的是**闭环实验**判据；真实 CAN 反馈接入前，E07 阈值不得被"
+                 "引用为整车结论。",
     },
     "E08_cross_vehicle_generalization": {
         "title": "跨车型泛化",

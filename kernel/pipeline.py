@@ -184,9 +184,12 @@ def decide(profile_key, raw, lane="fast_override", evade=False,
         raise PipelineError("ARB", "仲裁拒绝：" + "；".join(reasons))
     action_taken = arbiter.effective_action(verdict, profile, lane=lane, evade=evade)
     wire = wire_for(profile, cmd)
+    # 下发时刻盖章：反馈闭环要靠它判超时。取自本次裁决所用的 now
+    # （now_ms 缺省则等于快照时间戳）——因此仍然确定性可复算，不引入 time.time()。
+    issued_at_ms = int(now_ms if now_ms is not None else frame["timestamp_ms"])
     return {"profile_id": profile["profile_id"], "chassis_type": chassis,
             "lane": lane, "frame": frame, "verdict": verdict, "command": cmd,
-            "action_taken": action_taken,
+            "action_taken": action_taken, "issued_at_ms": issued_at_ms,
             "wire": wire, "explain": plain_text(profile, frame, verdict, cmd,
                                                 wire, action_taken),
             "guards": {"no_llm_in_fast_lane": bool(verdict["no_llm"]),
