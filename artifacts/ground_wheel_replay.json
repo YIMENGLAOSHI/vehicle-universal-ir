@@ -8,6 +8,14 @@
  "estimator": "kernel/physics.py（一维恒定减速 + v·(t_react+age)）",
  "plant_saturated_frames": 600,
  "plant_cannot_stop_frames": 0,
+ "uncertainty_calibration": {
+  "buckets": 11,
+  "sigma_res_range": [
+   0.01522,
+   0.05994
+  ],
+  "note": "σ_res 只用标定线（line%3!=0）估得，留出线不参与——否则不确定度本身泄漏"
+ },
  "arms": {
   "raw_kernel": {
    "n_compared": 600,
@@ -23,12 +31,26 @@
    "danger_rate": 0.5867,
    "overcautious_rate": 0.0017
   },
-  "bridge_x0.9": {
+  "quantile_k1": {
    "n_compared": 600,
-   "mae_m": 7.8675,
-   "p95_m": 21.9157,
-   "danger_rate": 0.395,
-   "overcautious_rate": 0.0983
+   "mae_m": 6.8848,
+   "p95_m": 18.4249,
+   "danger_rate": 0.435,
+   "overcautious_rate": 0.005
+  },
+  "quantile_k2": {
+   "n_compared": 600,
+   "mae_m": 7.471,
+   "p95_m": 20.419,
+   "danger_rate": 0.2283,
+   "overcautious_rate": 0.0233
+  },
+  "quantile_k3": {
+   "n_compared": 600,
+   "mae_m": 12.8484,
+   "p95_m": 41.8661,
+   "danger_rate": 0.1017,
+   "overcautious_rate": 0.1083
   },
   "bridge_x0.8": {
    "n_compared": 600,
@@ -46,5 +68,5 @@
   }
  },
  "finding": "内核在 ground_wheel 上系统性偏乐观；修正表降低误差但未消除危险侧。",
- "self_sha256": "dff49b743404c5bf5f58c0918141bb508f95f18b7c9608e3a3d5669d78e0fa7f"
+ "self_sha256": "07b36c8d8b4ad66d9c310e1a5a3bb3c7a975608248f67c70cd37b8188fb1d8af"
 }

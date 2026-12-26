@@ -44,6 +44,9 @@ def to_sensor_frame_ground_wheel(raw, age_budget_ms=150):
         "accel_mps2": float(raw.get("accel_mps2") or 0.0),
         "obstacle": ob,
         "friction_mu": float(raw["friction_mu"]),
+        # σ 透传：观测契约里的协方差要能一路走到判据，否则「考虑不确定性」只是文档措辞。
+        "friction_sigma": (None if raw.get("friction_sigma") is None
+                           else float(raw["friction_sigma"])),
         "grade_deg": float(raw.get("grade_deg") or 0.0),
         "altitude_m": None,
         "sensor_health": {

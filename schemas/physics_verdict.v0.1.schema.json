@@ -3,21 +3,82 @@
   "$id": "urn:vehicle-ir:verdict.v0.1.schema.json",
   "title": "PhysicsVerdict v0.1 — 确定性物理裁决（快车道，无语言模型、无 token）",
   "type": "object",
-  "required": ["verdict_id", "frame_ref", "chassis_type", "speed_mps", "a_max_mps2", "reaction_distance_m", "stopping_distance_m", "margin_m", "severity", "required_action_class", "computed_by", "no_llm"],
+  "required": [
+    "verdict_id",
+    "frame_ref",
+    "chassis_type",
+    "speed_mps",
+    "a_max_mps2",
+    "reaction_distance_m",
+    "stopping_distance_m",
+    "margin_m",
+    "severity",
+    "required_action_class",
+    "computed_by",
+    "no_llm"
+  ],
   "additionalProperties": false,
   "properties": {
-    "verdict_id": {"type": "string", "minLength": 3},
-    "frame_ref": {"type": "string", "minLength": 3},
-    "chassis_type": {"enum": ["ground_wheel", "rotorcraft", "fixed_wing", "marine", "legged"]},
-    "speed_mps": {"type": "number", "minimum": 0},
-    "a_max_mps2": {"type": "number", "exclusiveMinimum": 0},
-    "reaction_distance_m": {"type": "number", "minimum": 0},
-    "stopping_distance_m": {"type": "number", "minimum": 0},
-    "margin_m": {"type": "number", "description": "障碍距离 − 停车距离；负值即物理上撞得上"},
-    "severity": {"enum": ["ok", "watch", "critical", "collision_imminent"]},
-    "required_action_class": {"enum": ["maintain", "decel", "brake_max", "evade", "stop"]},
-    "computed_by": {"const": "deterministic_kernel"},
-    "no_llm": {"const": true},
+    "verdict_id": {
+      "type": "string",
+      "minLength": 3
+    },
+    "frame_ref": {
+      "type": "string",
+      "minLength": 3
+    },
+    "chassis_type": {
+      "enum": [
+        "ground_wheel",
+        "rotorcraft",
+        "fixed_wing",
+        "marine",
+        "legged"
+      ]
+    },
+    "speed_mps": {
+      "type": "number",
+      "minimum": 0
+    },
+    "a_max_mps2": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "reaction_distance_m": {
+      "type": "number",
+      "minimum": 0
+    },
+    "stopping_distance_m": {
+      "type": "number",
+      "minimum": 0
+    },
+    "margin_m": {
+      "type": "number",
+      "description": "障碍距离 − 停车距离；负值即物理上撞得上"
+    },
+    "severity": {
+      "enum": [
+        "ok",
+        "watch",
+        "critical",
+        "collision_imminent"
+      ]
+    },
+    "required_action_class": {
+      "enum": [
+        "maintain",
+        "decel",
+        "brake_max",
+        "evade",
+        "stop"
+      ]
+    },
+    "computed_by": {
+      "const": "deterministic_kernel"
+    },
+    "no_llm": {
+      "const": true
+    },
     "snapshot_age_ms": {
       "type": "integer",
       "minimum": 0,
@@ -32,6 +93,34 @@
       "type": "number",
       "minimum": 0,
       "description": "新增可选字段：反应项实际使用的总时间 = 档案反应时间 + 快照时龄，便于审计构成而非只看合值。"
+    },
+    "friction_sigma": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "输入 σ 的回显；未提供时为 null"
+    },
+    "mu_effective": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "μ_eff = μ_obs − k·σ，实际进入 a ≤ μ_eff·g 的值"
+    },
+    "mu_confidence_k": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "description": "本次使用的置信倍数 k（档案可覆盖，默认 2.0）"
+    },
+    "mu_margin_floored": {
+      "type": "boolean",
+      "description": "true＝不确定度吃掉全部附着，已钳到保守下界而非拒裁决"
     }
   }
 }

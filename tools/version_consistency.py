@@ -50,8 +50,11 @@ def check_local():
             fails.append("%s 仍自带版本常量（应单源读取）" % f)
     notes = os.path.join(ROOT, "docs", "RELEASE-NOTES.md")
     if os.path.exists(notes):
-        if ("0.2.0" not in open(notes, encoding="utf-8").read()) and v.startswith("0.2"):
-            fails.append("RELEASE-NOTES 缺少当前版本小节")
+        txt = open(notes, encoding="utf-8").read()
+        if v not in txt:
+            # 曾把被检版本硬编码成 0.2.0——那样升版本后这条检查就永远在查旧版本，
+            # 等于静默失效。必须查当前声明的版本本身。
+            fails.append("RELEASE-NOTES 没有当前版本 %s 的小节" % v)
     return v, fails
 
 

@@ -124,6 +124,8 @@ def cmd_selftest():
                            % (st, e["stopping_min"], e["stopping_max"]))
         if e.get("advisory") and not (res["command"].get("advisory_text") or "").strip():
             bad.append("慢车道缺建议文本")
+        if e.get("mu_effective") is not None and v.get("mu_effective") != e["mu_effective"]:
+            bad.append("mu_effective=%s 期望 %s" % (v.get("mu_effective"), e["mu_effective"]))
         if e.get("age_ms") is not None and v.get("snapshot_age_ms") != e["age_ms"]:
             bad.append("snapshot_age_ms=%s 期望 %s" % (v.get("snapshot_age_ms"), e["age_ms"]))
         if e.get("age_distance_m") is not None:

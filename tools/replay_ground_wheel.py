@@ -37,6 +37,7 @@ import semantic_bridge as SB        # noqa: E402
 import vehicle_dynamics as VD       # noqa: E402
 
 SEED = 20261225
+G = 9.81                            # 与内核/动力学同一重力常数（不另立数值）
 N = 600
 DT_S = 0.005
 OPTIMISM = {"dry": 1.05, "wet": 1.35, "contaminated": 1.75}
@@ -85,56 +86,102 @@ def plant_stopping_m(v0_mps, mu, mass_kg, cg_h, wheelbase, brake_n, delay_s):
 def gen():
     rnd = random.Random(SEED)
     rows = []
-    for _ in range(N):
-        surface = ["dry", "wet", "contaminated"][rnd.randrange(3)]
-        lo, hi = SURFACE_MU[surface]
-        mu_true = round(rnd.uniform(lo, hi), 4)
-        mu_obs = round(min(0.99, mu_true * OPTIMISM[surface] + rnd.gauss(0.0, 0.02)), 4)
-        v_kmh = round(rnd.uniform(30.0, 120.0), 1)
-        v0 = v_kmh / 3.6
-        mass = round(rnd.uniform(1400.0, 2600.0), 1)
-        cg_h = round(rnd.uniform(0.45, 0.70), 3)
-        wb = round(rnd.uniform(2.5, 3.0), 3)
-        # 制动需求：按车重的 0.9g 踩（常超过湿滑附着能力 → 触发轮胎饱和）
-        brake_n = mass * 9.81 * rnd.uniform(0.75, 0.95)
-        delay = round(CAR["reaction_time_s"] + rnd.uniform(0.0, 0.12), 4)
-        age_ms = rnd.choice([0, 0, 20, 60, 110, 149])       # 时龄抖动（预算内）
-        speed_noise = rnd.gauss(0.0, 1.2)                   # km/h 感知噪声
+    for line_idx in range(N // 50):        # 每 50 帧算一条“线路”，供标定/留出按线路切分
+        for _ in range(50):
+            surface = ["dry", "wet", "contaminated"][rnd.randrange(3)]
+            lo, hi = SURFACE_MU[surface]
+            mu_true = round(rnd.uniform(lo, hi), 4)
+            mu_obs = round(min(0.99, mu_true * OPTIMISM[surface] + rnd.gauss(0.0, 0.02)), 4)
+            v_kmh = round(rnd.uniform(30.0, 120.0), 1)
+            v0 = v_kmh / 3.6
+            mass = round(rnd.uniform(1400.0, 2600.0), 1)
+            cg_h = round(rnd.uniform(0.45, 0.70), 3)
+            wb = round(rnd.uniform(2.5, 3.0), 3)
+            # 制动需求按车重的 0.75~0.95 g 踩（常超过湿滑附着能力 → 触发轮胎饱和）
+            brake_n = mass * 9.81 * rnd.uniform(0.75, 0.95)
+            delay = round(CAR["reaction_time_s"] + rnd.uniform(0.0, 0.12), 4)
+            age_ms = rnd.choice([0, 0, 20, 60, 110, 149])       # 时龄抖动（预算内）
+            speed_noise = rnd.gauss(0.0, 1.2)                   # km/h 感知噪声
 
-        plant_m, plant_t, sat, steps = plant_stopping_m(v0, mu_true, mass, cg_h, wb,
-                                                        brake_n, delay)
-        frame = {"chassis_type": "ground_wheel", "frame_id": "f",
-                 "speed_mps": max(0.1, v0 + speed_noise / 3.6),
-                 "distance_m": 1000.0, "closing_speed_mps": 0.0,
-                 "friction_mu": mu_obs, "depth_m": None,
-                 "timestamp_ms": 1000, "age_budget_ms": 150}
-        v = PH.compute_verdict(CAR, frame, now_ms=1000 + age_ms)
-        rows.append({
-            "surface": surface, "mu_true": mu_true, "mu_obs": mu_obs,
-            "v_kmh": v_kmh, "mass_kg": mass, "delay_s": delay, "age_ms": age_ms,
-            "plant_stop_m": None if math.isinf(plant_m) else round(plant_m, 3),
-            "plant_saturated": sat, "plant_steps": steps,
-            "kernel_stop_m": v["stopping_distance_m"],
-            "kernel_a_max_mps2": v["a_max_mps2"],
-            "kernel_reaction_m": v["reaction_distance_m"],
-        })
+            plant_m, plant_t, sat, steps = plant_stopping_m(v0, mu_true, mass, cg_h, wb,
+                                                            brake_n, delay)
+            frame = {"chassis_type": "ground_wheel",
+                     "frame_id": "urn:vehicle-ir:frame:replay-%d" % line_idx,
+                     "speed_mps": max(0.1, v0 + speed_noise / 3.6),
+                     "obstacle": {"present": True, "distance_m": 1000.0,
+                                  "closing_speed_mps": 0.0, "target_class": "vehicle"},
+                     "friction_mu": mu_obs, "friction_sigma": None, "depth_m": None,
+                     "altitude_m": None, "timestamp_ms": 1000, "age_budget_ms": 150,
+                     "sensor_health": {"vision": True, "radar": True, "imu": True}}
+            v = PH.compute_verdict(CAR, frame, now_ms=1000 + age_ms)
+            rows.append({
+                "line": line_idx, "surface": surface,
+                "regime_obs": surface,        # 本回放不做表面误识别（rail 环已有该项）
+                "mu_true": mu_true, "mu_obs": mu_obs,
+                "speed_mps": v0, "v_kmh": v_kmh, "mass_kg": mass,
+                "delay_s": delay, "age_ms": age_ms,
+                "plant_stop_m": None if math.isinf(plant_m) else round(plant_m, 3),
+                "plant_saturated": sat, "plant_steps": steps, "plant_t_s": round(plant_t, 3),
+                "kernel_stop_m": v["stopping_distance_m"],
+                "kernel_a_max_mps2": v["a_max_mps2"],
+                "kernel_reaction_m": v["reaction_distance_m"],
+            })
     return rows
 
+def calibrate_sigma(rows, artifact):
+    """按（识别到的表面条件, 速度桶）估修正后残差的标准差 σ_res。
 
-def evaluate(rows, mode="raw", artifact=None, discount=1.0):
-    """mode: raw=内核直接用 μ_obs；bridge=经语义修正表；discount=在 bridge 上再乘安全折扣。"""
+    桶边界直接取修正表工件里的 speed_buckets——不在这里另写一份，
+    否则标定用的分桶与部署用的分桶会悄悄分叉。
+
+    只用**标定线**（line%3!=0）——留出线不得参与，否则不确定度本身泄漏。
+    这就是 σ 的生产来源：不是拍脑袋给个 0.1，而是修正表残差的实测散布。
+    """
+    from collections import defaultdict
+    buckets = artifact["speed_buckets"]
+    groups = defaultdict(list)
+    for r in rows:
+        if r["line"] % 3 == 0:
+            continue
+        bi = SB._bucket(r["speed_mps"], buckets)
+        groups["%s|b%d" % (r["regime_obs"], bi)].append(r["mu_true"] - r["mu_fixed"])
+    out = {}
+    for k, v in groups.items():
+        n = len(v)
+        if n < 5:
+            continue
+        mean = sum(v) / n
+        var = sum((x - mean) ** 2 for x in v) / (n - 1)
+        out[k] = round(math.sqrt(var), 5)
+    return out
+
+
+def evaluate(rows, mode="raw", artifact=None, discount=1.0, sigma_map=None, k=2.0):
+    """mode: raw=内核直接用 μ_obs；bridge=经语义修正表；
+    quantile=修正后再按 μ_eff = μ_corrected − k·σ_res 取下界（治随机不确定度）。"""
     errs, danger, over = [], 0, 0
     for r in rows:
         if r["plant_stop_m"] is None:
             continue
         v = r["v_kmh"] / 3.6
-        if mode == "bridge" or discount < 1.0:
+        sigma = None
+        if mode == "quantile":
+            bi = SB._bucket(r["speed_mps"], artifact["speed_buckets"])
+            sigma = (sigma_map or {}).get("%s|b%d" % (r["regime_obs"], bi))
+            if sigma is None:
+                sigma = 0.0
+        if mode in ("bridge", "quantile") or discount < 1.0:
             a_max, _ = SB.corrected_a_max(
                 CAR, {"speed_mps": v, "friction_mu": r["mu_obs"], "sensor_temp_c": 15.0},
                 artifact)
         else:
             a_max = r["kernel_a_max_mps2"]
         a_eff = a_max * discount
+        if mode == "quantile":
+            # 经内核真实路径：μ_eff = μ_used − k·σ，再受 a ≤ μ_eff·g 与档案上限约束
+            mu_used = a_max / G
+            mu_eff = max(0.02, mu_used - k * sigma)
+            a_eff = min(CAR["max_decel_mps2"], mu_eff * G)
         est = v * v / (2.0 * a_eff) + v * (CAR["reaction_time_s"] + r["age_ms"] / 1000.0)
         errs.append(abs(est - r["plant_stop_m"]))
         if est < r["plant_stop_m"] * 0.95:        # 低估刹停距离 >5% ＝ 危险侧
@@ -154,11 +201,24 @@ def main():
     failed = sum(1 for r in rows if r["plant_stop_m"] is None)
     art_path = os.path.join(ROOT, "training", "artifacts", "semantic_mu_table.json")
     art = json.load(open(art_path, encoding="utf-8")) if os.path.exists(art_path) else None
-    base = evaluate(rows, mode="raw")
-    arms = {"raw_kernel": base}
+
+    # 每行先算“经修正表后的 μ”，标定 σ_res 与下分位臂都以它为基础
+    if art:
+        for r in rows:
+            mu_fix, _ = SB.correct_mu(
+                r["mu_obs"], {"speed_mps": r["speed_mps"], "regime": r["regime_obs"]}, art)
+            r["mu_fixed"] = mu_fix
+        sigma_map = calibrate_sigma(rows, art)
+    else:
+        sigma_map = {}
+
+    arms = {"raw_kernel": evaluate(rows, mode="raw")}
     if art:
         arms["semantic_bridge"] = evaluate(rows, mode="bridge", artifact=art)
-        for d in (0.9, 0.8, 0.7):
+        for k in (1.0, 2.0, 3.0):
+            arms["quantile_k%.0f" % k] = evaluate(rows, mode="quantile", artifact=art,
+                                                  sigma_map=sigma_map, k=k)
+        for d in (0.8, 0.7):
             arms["bridge_x%.1f" % d] = evaluate(rows, mode="bridge", artifact=art,
                                                 discount=d)
 
@@ -170,6 +230,12 @@ def main():
         "estimator": "kernel/physics.py（一维恒定减速 + v·(t_react+age)）",
         "plant_saturated_frames": sat,
         "plant_cannot_stop_frames": failed,
+        "uncertainty_calibration": {
+            "buckets": len(sigma_map),
+            "sigma_res_range": ([min(sigma_map.values()), max(sigma_map.values())]
+                                if sigma_map else None),
+            "note": "σ_res 只用标定线（line%3!=0）估得，留出线不参与——否则不确定度本身泄漏",
+        },
         "arms": arms,
         # 结论不粉饰：危险侧比例即便经修正仍高，根因是 μ 观测偏乐观，
         # PHYS1 的 a<=μ·g 钳制用的是同一个被高估的 μ，因此钳不住。

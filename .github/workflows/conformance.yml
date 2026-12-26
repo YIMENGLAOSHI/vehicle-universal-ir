@@ -27,7 +27,7 @@ jobs:
                  "random", "hashlib", "time", "unittest",
                  "struct", "shutil", "subprocess", "pathlib", "copy",
                  "base64", "zipfile", "math", "io", "tarfile", "ast", "glob",
-                 "urllib"}
+                 "urllib", "collections"}
           bad = []
           roots = [pathlib.Path(r) for r in ("kernel", "tools", "tests")]
           # 跨目录导入（tests -> kernel）同属本仓代码：豁免集必须全局计算
@@ -154,6 +154,9 @@ jobs:
 
       - name: 地面车回放可复算（3-DOF plant vs 内核误差回归）
         run: python3 tools/replay_ground_wheel.py --check
+
+      - name: 凭据与本机路径扫描
+        run: python3 tools/secret_scan.py
 
       - name: 跨仓契约卡与收据哈希对齐
         run: python3 tools/contract_align.py

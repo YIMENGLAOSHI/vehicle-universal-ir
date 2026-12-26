@@ -22,14 +22,14 @@
     "physics_verdict": {
       "file": "physics_verdict.v0.1.schema.json",
       "version": "0.1",
-      "file_sha256": "2023076354c51bcc43587592d838d7d7325ecaa277451b4f7c7fca37423b220b",
+      "file_sha256": "679b1200a312233ea57cdf97b90187cf7c1777ee132d6fd4a4c336ecc802ff4b",
       "additionalProperties": false,
       "required_count": 12
     },
     "sensor_frame": {
       "file": "sensor_frame.v0.1.schema.json",
       "version": "0.1",
-      "file_sha256": "dd1864fe1f7f4925c54ec6b6d818d8f5b27b6cdf6c112a570c473b90a80dd610",
+      "file_sha256": "b9ce4f83cdc9ab9d44ecf13d883577b653dcfd6ca858fd395bc2c6d478c4f85f",
       "additionalProperties": false,
       "required_count": 7
     },

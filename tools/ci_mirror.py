@@ -226,7 +226,8 @@ def main():
              ("铁路工件复算", ["training/train_rail_mu.py", "--check"], None),
              ("地面车回放可复算", ["tools/replay_ground_wheel.py", "--check"], None),
              ("实验清单结构与诚实性", ["tools/check_experiment_manifests.py"], None),
-             ("跨仓契约对齐与收据哈希", ["tools/contract_align.py"], None)]
+             ("跨仓契约对齐与收据哈希", ["tools/contract_align.py"], None),
+             ("凭据与本机路径扫描", ["tools/secret_scan.py"], None)]
     if not a.quick:
         steps += [("Lean 回执校验", ["tools/verify_lean.py"], None),
                   ("立项演示冒烟", ["demo_fastslow.py"], None)]
