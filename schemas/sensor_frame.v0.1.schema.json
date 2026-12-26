@@ -123,6 +123,20 @@
       ],
       "minimum": 0,
       "description": "新增可选字段：附着系数观测的标准差 σ。给定时内核按 μ_eff = μ_obs − k·σ 取下分位（k 来自档案 mu_confidence_k，默认 2.0），治随机不确定度；不给定时退化为原行为（向后兼容）。系统性乐观偏差仍由语义修正表处理，两者不可互相顶替。"
+    },
+    "trailer_mass_kg": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "挂车/拖载质量，运行时状态；缺省视为 0 且结果与旧版一致"
+    },
+    "grade_pct": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "坡度百分比，>0 为下坡（对制动不利）；缺省视为 0"
     }
   }
 }

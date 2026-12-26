@@ -121,6 +121,43 @@
     "mu_margin_floored": {
       "type": "boolean",
       "description": "true＝不确定度吃掉全部附着，已钳到保守下界而非拒裁决"
+    },
+    "gross_mass_kg": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "trailer_mass_kg": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "mass_model": {
+      "enum": [
+        "torque_scaled",
+        "absent_no_ref_mass",
+        "not_applicable"
+      ]
+    },
+    "grade_pct": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "grade_term_mps2": {
+      "type": "number"
+    },
+    "grade_derated_floor": {
+      "type": "boolean"
+    },
+    "grade_deg": {
+      "type": "number"
+    },
+    "grade_sign_convention": {
+      "type": "string"
     }
   }
 }

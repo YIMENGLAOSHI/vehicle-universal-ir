@@ -183,6 +183,13 @@ def decide(profile_key, raw, lane="fast_override", evade=False,
     if not ok:
         raise PipelineError("ARB", "仲裁拒绝：" + "；".join(reasons))
     action_taken = arbiter.effective_action(verdict, profile, lane=lane, evade=evade)
+    # EV1：回执说的必须等于车真做的。这条在仲裁之后、下发之前——
+    # 因为"通过仲裁但记录与执行不一致"的指令同样不能进车（TRX 实测缺陷的封堵点）。
+    ev1 = arbiter.receipt_action_consistency(cmd, profile, verdict)
+    if ev1:
+        raise PipelineError("EV1", "记录与执行不一致：" + "；".join(ev1))
+    cap_ok, cap_why = arbiter.directional_capability(
+        profile, verdict.get("speed_mps")) if lane != "slow_advice" else (True, [])
     wire = wire_for(profile, cmd)
     # 下发时刻盖章：反馈闭环要靠它判超时。取自本次裁决所用的 now
     # （now_ms 缺省则等于快照时间戳）——因此仍然确定性可复算，不引入 time.time()。
@@ -190,6 +197,10 @@ def decide(profile_key, raw, lane="fast_override", evade=False,
     return {"profile_id": profile["profile_id"], "chassis_type": chassis,
             "lane": lane, "frame": frame, "verdict": verdict, "command": cmd,
             "action_taken": action_taken, "issued_at_ms": issued_at_ms,
+            # 规避能力的诚实声明：想规避但做不到时必须留下原因，而不是静默变成 stop
+            "evade_requested": bool(evade and lane != "slow_advice"),
+            "evade_available": bool(cap_ok),
+            "evade_blockers": list(cap_why),
             "wire": wire, "explain": plain_text(profile, frame, verdict, cmd,
                                                 wire, action_taken),
             "guards": {"no_llm_in_fast_lane": bool(verdict["no_llm"]),

@@ -22,21 +22,21 @@
     "physics_verdict": {
       "file": "physics_verdict.v0.1.schema.json",
       "version": "0.1",
-      "file_sha256": "fc0247df4b1e464ea7446b8bed698b1cb969329f57daf51859096dd8fe4f13bc",
+      "file_sha256": "c3c6193d2a4bfab17bef56d2835d1145a81a4bc4134284bdc9c6e12a213a09b8",
       "additionalProperties": false,
       "required_count": 12
     },
     "sensor_frame": {
       "file": "sensor_frame.v0.1.schema.json",
       "version": "0.1",
-      "file_sha256": "225c3e4dab2d0ff596010e2cab3df07066690a15b7d68d756acb2bca0de906e9",
+      "file_sha256": "08caae1f64589c6039958be5872c2af29c4e620a421744e302052430fccc2942",
       "additionalProperties": false,
       "required_count": 7
     },
     "vehicle_profile": {
       "file": "vehicle_profile.v0.1.schema.json",
       "version": "0.1",
-      "file_sha256": "94f8ed04e070d2927bfddcc67eb9848294d2179a0237d6cc30778f57f5ae2929",
+      "file_sha256": "f73c7ca4ee7d7aae795855dd972be551e15e9abc3b449a0889e84dac0aca7633",
       "additionalProperties": false,
       "required_count": 8
     }

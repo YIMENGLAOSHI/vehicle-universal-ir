@@ -161,6 +161,9 @@ jobs:
       - name: 跨仓契约卡与收据哈希对齐
         run: python3 tools/contract_align.py
 
+      - name: 回执与执行一致性 EV1（含植入缺陷自证）
+        run: python3 tools/receipt_integrity.py
+
       - name: Lean 回执校验（完整性/禁词/编译事实/阴性对照）
         run: python3 tools/verify_lean.py
 
