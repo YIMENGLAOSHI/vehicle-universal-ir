@@ -1,0 +1,377 @@
+{
+  "suite_version": "1.0.0",
+  "cases_schema": "1",
+  "cases": [
+    {
+      "id": "C01-version-wrong-schema",
+      "category": "version",
+      "description": "非 0.3 的 observation schema_version 必须拒绝（版本矩阵：映射行为可重复）",
+      "observation": {
+        "schema_version": "0.2.0",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP1"}
+    },
+    {
+      "id": "C02-version-unknown-chassis",
+      "category": "version",
+      "description": "chassis_type 不在枚举必须拒绝（不得对未知底盘假装兼容）",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "spaceship", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP2", "missing": ["spaceship"]}
+    },
+    {
+      "id": "C03-time-future-timestamp",
+      "category": "time",
+      "description": "观测时间戳在未来 → 时钟不可信，必须拒绝（不得静默当作现在）",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000001100000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP6"}
+    },
+    {
+      "id": "C04-time-stale-over-budget",
+      "category": "time",
+      "description": "超龄 1100ms > 预算 150ms 必须拒绝（时龄判据不得被墙上时钟回退绕过）",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1699999999000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP6"}
+    },
+    {
+      "id": "C05-missing-accel-no-previous",
+      "category": "missing",
+      "description": "accel 单帧不可导出：无外部值也无上一帧 → MAP3，不得默认 0.0",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": null, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP3"}
+    },
+    {
+      "id": "C06-missing-obstacle",
+      "category": "missing",
+      "description": "obstacle 契约中不存在，必须由检测源显式提供 → MAP4，不得因缺字段声称无障碍",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": null, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP4"}
+    },
+    {
+      "id": "C07-missing-state-field",
+      "category": "missing",
+      "description": "state 缺字段 → 不猜默认值，MAP1 + missing 列表",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP1", "missing": ["vy_mps"]}
+    },
+    {
+      "id": "C08-anomaly-accel-nan",
+      "category": "anomaly",
+      "description": "非有限加速度必须拒绝（不可能的物理数值）",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": "NaN", "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP3"}
+    },
+    {
+      "id": "C09-anomaly-obstacle-negative-distance",
+      "category": "anomaly",
+      "description": "负距离物理上不可能 → MAP4",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": true, "distance_m": -1.0}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP4"}
+    },
+    {
+      "id": "C10-anomaly-obstacle-present-not-bool",
+      "category": "anomaly",
+      "description": "obstacle.present 必须是布尔（1 也不行）→ MAP4",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": 1}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP4"}
+    },
+    {
+      "id": "C16-anomaly-nan-velocity",
+      "category": "anomaly",
+      "description": "state 中非有限速度必须拒绝（NaN 不经校验流入速度计算）",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": "NaN", "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP1"}
+    },
+    {
+      "id": "C11-coordinate-rotation-requested",
+      "category": "coordinate",
+      "description": "v0.1 不做坐标变换：要求旋转必须显式拒绝，不得把源帧数值当目标帧数值",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false, "target_frame_rotations": {"world": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]}},
+      "expect": {"verdict": "REJECTED", "code": "MAP6"}
+    },
+    {
+      "id": "C12-safety-aggregate-health",
+      "category": "safety",
+      "description": "聚合 health='ok' 无法忠实拆成 per-sensor 标志 → MAP8（不得默认全好）",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": true},
+      "expect": {"verdict": "REJECTED", "code": "MAP8"}
+    },
+    {
+      "id": "C13-safety-unknown-health",
+      "category": "safety",
+      "description": "health='unknown' 同样不得默认全好 → MAP8",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "unknown", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": true},
+      "expect": {"verdict": "REJECTED", "code": "MAP8"}
+    },
+    {
+      "id": "C14-unit-ambiguous-speed",
+      "category": "unit",
+      "description": "无单位后缀的歧义字段 speed 必须拒绝，不得按字段名猜单位",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "speed": 5.0,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP5", "missing": ["speed"]}
+    },
+    {
+      "id": "C15-unit-ambiguous-state-velocity",
+      "category": "unit",
+      "description": "state 内的歧义字段 state.velocity 同样拒绝",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01, "velocity": 5.0},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP5", "missing": ["state.velocity"]}
+    },
+    {
+      "id": "C17-missing-friction-mu-ground-wheel",
+      "category": "missing",
+      "description": "ground_wheel 必填 friction_mu（Schema 注明必填），缺失 → MAP9",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": null, "require_explicit_health": false},
+      "expect": {"verdict": "REJECTED", "code": "MAP9"}
+    },
+    {
+      "id": "C18-mapped-implicit-health",
+      "category": "mapped",
+      "description": "正确路径：require_explicit_health=False 时整体 ok → sensor_health=null（不归因）",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {
+        "verdict": "MAPPED",
+        "absent_frame_keys": ["sensor_health"],
+        "frame_subset": {"frame_id": "base_link", "chassis_type": "ground_wheel", "timestamp_ms": 1700000000000, "age_budget_ms": 150, "speed_mps": 5.0, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9},
+        "receipt_subset": {"mapping_version": "0.1.0", "source_schema_version": "0.3", "validation_status": "MAPPED", "timestamp_ms": 1700000000000, "age_ms_at_mapping": 100, "sequence": 7, "clock_domain": "sim_monotonic", "derived_fields": {"speed_mps": "hypot(vx_mps, vy_mps)"}, "externally_supplied": {"accel_mps2": "caller", "obstacle": "caller"}}
+      }
+    },
+    {
+      "id": "C19-mapped-named-diagnostics",
+      "category": "mapped",
+      "description": "命名 diagnostics = 坏传感器集合（实测语义）：radar 被点名 → radar_ok=false，其余 true",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": ["radar_ok"]}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": true},
+      "expect": {
+        "verdict": "MAPPED",
+        "frame_subset": {"speed_mps": 5.0, "sensor_health": {"vision_ok": true, "thermal_ok": true, "imu_ok": true, "radar_ok": false}},
+        "receipt_subset": {"validation_status": "MAPPED"}
+      }
+    },
+    {
+      "id": "C20-mapped-rotorcraft-no-mu",
+      "category": "mapped",
+      "description": "μ 仅 ground_wheel 必填：rotorcraft 无 μ 可正常映射",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "rotorcraft", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": null, "require_explicit_health": false},
+      "expect": {
+        "verdict": "MAPPED",
+        "frame_subset": {"chassis_type": "rotorcraft", "speed_mps": 5.0, "friction_mu": null},
+        "receipt_subset": {"validation_status": "MAPPED"}
+      }
+    },
+    {
+      "id": "C21-traceability-same-fingerprint",
+      "category": "traceability",
+      "description": "同一原始输入 → 同一 source_hash（与 C18 的观测完全一致）",
+      "observation": {
+        "schema_version": "0.3",
+        "frame_id": "base_link",
+        "timestamp_ns": 1700000000000000000,
+        "clock_domain": "sim_monotonic",
+        "sequence": 7,
+        "state": {"x_m": 10.0, "y_m": 20.0, "vx_mps": 3.0, "vy_mps": 4.0, "yaw_rad": 0.1, "yaw_rate_radps": 0.01},
+        "uncertainty": {"status": "ok"},
+        "health": {"status": "ok", "diagnostics": []}
+      },
+      "call": {"chassis_type": "ground_wheel", "now_ns": 1700000000100000000, "accel_mps2": 1.5, "obstacle": {"present": false}, "friction_mu": 0.9, "require_explicit_health": false},
+      "expect": {"verdict": "MAPPED", "same_source_hash_as": "C18-mapped-implicit-health", "frame_subset": {"speed_mps": 5.0}}
+    }
+  ]
+}

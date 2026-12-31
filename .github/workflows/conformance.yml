@@ -27,7 +27,7 @@ jobs:
                  "random", "hashlib", "time", "unittest",
                  "struct", "shutil", "subprocess", "pathlib", "copy",
                  "base64", "zipfile", "math", "io", "tarfile", "ast", "glob",
-                 "urllib", "collections"}
+                 "urllib", "collections", "tempfile"}
           bad = []
           roots = [pathlib.Path(r) for r in ("kernel", "tools", "tests")]
           # 跨目录导入（tests -> kernel）同属本仓代码：豁免集必须全局计算
@@ -91,6 +91,10 @@ jobs:
         run: python3 -m unittest discover -s tests -p "test_*.py" -v
 
       # 实时输入管道：五类底盘端到端 + 线格式往返 + 6 条必须被拒的负向对照
+      # V2 Conformance Suite：多类输入契约统一且错误行为明确（方案 §2.5 验收）
+      - name: V2 Conformance Suite（21 例黄金用例 + 八类覆盖）
+        run: python3 tools/conformance_runner.py --print-summary
+
       - name: 实时输入演示管道自检
         run: python3 tools/live_demo.py --selftest
 
