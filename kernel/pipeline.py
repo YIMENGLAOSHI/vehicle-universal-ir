@@ -26,6 +26,7 @@ import time
 
 import adapters
 import adapters_ext
+import observation_mapper
 import adapters_out
 import arbiter
 import physics
@@ -176,6 +177,18 @@ def decide(profile_key, raw, lane="fast_override", evade=False,
         profile["sim_only"] = True
     chassis = profile["chassis_type"]
     frame = to_frame(chassis, raw, age_budget_ms)
+    return _adjudicate(profile, frame, lane=lane, evade=evade,
+                       advisory_text=advisory_text, now_ms=now_ms)
+
+
+def _adjudicate(profile, frame, *, lane, evade, advisory_text, now_ms):
+    """裁决链：physics -> 仲裁四道 -> 线格式 -> EV1。
+
+    V3 拆分：本函数只关心「拿到帧之后怎么判」，帧由 decide() 的经典适配器
+    或 decide_from_observation() 的严格映射层提供——两条输入路径共用同一
+    物理裁决代码，映射层不得改写裁决逻辑。
+    """
+    chassis = profile["chassis_type"]
     verdict = physics.compute_verdict(profile, frame, now_ms=now_ms)
     cmd = arbiter.build_command(verdict, profile, lane=lane,
                                 advisory_text=advisory_text, evade=evade)
@@ -207,6 +220,43 @@ def decide(profile_key, raw, lane="fast_override", evade=False,
                        "sim_only_profile": bool(profile["sim_only"]),
                        "arbiter_passed": ok,
                        "roundtrip_verified": wire.get("roundtrip_ok", True)}}
+
+
+def decide_from_observation(profile_key, observation, *, observation_inputs=None,
+                            lane="fast_override", evade=False,
+                            advisory_text=None, now_ms=None, age_budget_ms=None):
+    """V3：observation-v0.3 → 严格映射（不编造缺失物理量）→ 同一物理裁决链。
+
+    诚实边界：
+    * 映射拒绝（MAP1..MAP9）一律转成 PipelineError("MAP", ...)——绝不回退到
+      零填充帧或墙上时间戳（冻结适配器的已知缺陷，本路径不复现）。
+    * 物理裁决独立性：本函数只决定「帧从哪来」；verdict 仍由
+      physics.compute_verdict 确定性计算，映射层输出不得改写裁决逻辑。
+    * observation_inputs 供调用方显式提供 mapper 需要的外部量
+      （accel_mps2 / previous / obstacle / friction_mu / require_explicit_health）；
+      缺什么就 MAP* 拒绝，本函数不代填任何物理量。
+    * 只读边界不变：本路径不新增任何下发行为，wire 仍经既有白名单与往返校验。
+    """
+    profile = profiles.get(profile_key)
+    chassis = profile["chassis_type"]
+    now_ns = int(now_ms * 1_000_000) if now_ms is not None else time.time_ns()
+    kw = dict(observation_inputs or {})
+    kw["age_budget_ms"] = age_budget_ms or 150
+    try:
+        frame, mapping_receipt = observation_mapper.map_observation(
+            observation, chassis_type=chassis, now_ns=now_ns, **kw)
+    except observation_mapper.MappingRejected as e:
+        raise PipelineError("MAP", "观测无法忠实映射：%s %s%s" % (
+            e.code, e, ("；缺失=%s" % e.missing) if e.missing else ""))
+    result = _adjudicate(profile, frame, lane=lane, evade=evade,
+                         advisory_text=advisory_text, now_ms=now_ms)
+    result["observation_mapping"] = {
+        "mapping_version": mapping_receipt["mapping_version"],
+        "source_hash": mapping_receipt["source_hash"],
+        "externally_supplied": mapping_receipt["externally_supplied"],
+        "not_mapped": mapping_receipt.get("not_mapped"),
+    }
+    return result
 
 
 def decide_tolerant(profile_key, raw, **kw):
